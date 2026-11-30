@@ -449,7 +449,7 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
   is not reported to the host, so a link-quality trigger is not ruled out; a port-dependent rate with
   a clean host side points that way.
 - **Recovery:** a CPU reload + LA configure never brings it back. Cycling RXDMA_EN (REG_CR 0x0100 bit 3)
-  with the CPU halted does (`wsdr_probe stallfix`): 6 of 6 (all register resets together 2/2, CR bits
+  with the CPU halted does (`wsdr_probe stallfix --fix`, 75a952d): 6 of 6 (all register resets together 2/2, CR bits
   1+3 2/2, bit 3 alone 2/2); bit 1 (HCI_RXDMA_EN) alone 0/1, clearing 0x294 alone 0/1.
 - **In the streamer:** a start retry (no first packet) cycles RXDMA_EN. Not every start: cycled on
   every start, 23-30 of 200 sweep starts needed a retry, against 0 of 200 without (and the next

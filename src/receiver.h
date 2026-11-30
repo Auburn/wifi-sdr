@@ -10,8 +10,8 @@
 // the residual shift belong on the consumer's thread; BankMeta carries what they need.
 //
 // Faults restart the stream; an unplugged or dead adapter moves the state to Lost and the worker ends.
-// Restarts that keep failing (the 8812BU's RX DMA can lock until a MAC re-init) re-open the adapter in
-// place, a full bring-up, before the state goes to Error.
+// Restarts that keep failing re-open the adapter in place, a full bring-up, before the state goes to
+// Error (the 8812BU's RX-DMA stall: the stream's start retry clears it, the re-open is the fallback).
 //
 // A sweep (sweep()) steps the hardware through a list of centres: one stream run of dwell_s per step,
 // each run tagged with its step in BankMeta.
