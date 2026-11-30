@@ -214,10 +214,10 @@ int main(int argc, char **argv) {
     }
   }
   std::printf("{\"ev\":\"rxtest\",\"banks\":%llu,\"msps\":%.2f,\"gens\":%llu,\"restarts\":%llu,\"sink_mean_us\":%.2f,"
-              "\"sink_max_us\":%.1f,\"state\":\"%s\",\"error\":\"%s\"}\n",
+              "\"sink_max_us\":%.1f,\"state\":\"%s\",\"error\":\"%s\",\"last_fault\":\"%s\"}\n",
               static_cast<unsigned long long>(banks.load()), banks * 8192.0 / el / 1e6,
               static_cast<unsigned long long>(gens.load()), static_cast<unsigned long long>(st.restarts),
-              banks ? sink_ns / 1e3 / banks : 0.0, sink_max_ns / 1e3, rx_state_name(st.state), st.error.c_str());
+              banks ? sink_ns / 1e3 / banks : 0.0, sink_max_ns / 1e3, rx_state_name(st.state), st.error.c_str(), st.last_fault.c_str());
   rx.close();
   return st.state == RxState::Lost || st.state == RxState::Error ? 1 : 0;
 }
