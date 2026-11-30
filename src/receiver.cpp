@@ -279,6 +279,7 @@ void Receiver::worker() {
   } done{this};
   uint64_t seq = 0;
   int consecutive_faults = 0;
+  unsigned short_depth = 0; // the last shortfall of posted transfers reported
   while (_active) {
     // Let a burst of setter calls settle before restarting.
     for (;;) {
@@ -345,7 +346,7 @@ void Receiver::worker() {
     StreamCfg c;
     c.la.rate_sel = cur.rate_sel;
     // >= 20 MS/s needs ~13 ms of posted URBs; the 8812CU wants ~100 ms (FINDINGS §4)
-    c.depth = cur.depth > 0 ? std::min(cur.depth, 4096) : _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
+    c.depth = cur.depth > 0 ? std::min(cur.depth, 1024) : _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
     c.la.igi = cur.agc ? -1 : igi_for(cur.gain_db, _caps.cu);
     c.la.no_cca = !cur.agc;
     // 0 leaves devourer's DFIR (8822B: BW20 set; 8822C: per width). The wide sets only where the rate carries
@@ -415,6 +416,11 @@ void Receiver::worker() {
       ss = _caps.cu ? Stream8822c(*_s, c).run(on_bank, &_restart) : Stream8822b(*_s, c).run(on_bank, &_restart);
     } catch (const std::exception &e) {
       ss.error = e.what();
+    }
+    if (ss.depth && ss.depth < static_cast<unsigned>(c.depth) && ss.depth != short_depth) {
+      short_depth = ss.depth;
+      std::fprintf(stderr, "receiver: usbfs memory ran short, %u of %d bulk-IN transfers posted (usbcore.usbfs_memory_mb)\n",
+                   ss.depth, c.depth);
     }
     {
       std::lock_guard<std::mutex> l(_m);

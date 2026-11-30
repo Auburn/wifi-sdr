@@ -50,8 +50,10 @@ struct RxSettings {
   double gain_db = 30;
   bool allow_gapped = false; // rate_sel below min_rate_sel streams gapped (see BankMeta::gapped)
   int depth = 0;        // bulk-IN transfers kept queued (~16 kB each); 0: 256 at >= 20 MS/s and on the 8812CU,
-                        // else 64. More rides out longer stalls of the stream thread on a busy host (a Quest 3S
-                        // with every core loaded: 768, 31 ms at 40 MS/s, 12 MB)
+                        // else 64; at most 1024. More rides out longer stalls of the stream thread on a busy
+                        // host (a Quest 3S with every core loaded: 768, 31 ms at 40 MS/s, 12 MB). All adapters
+                        // share the kernel's usbfs limit (usbcore.usbfs_memory_mb, 16 MiB by default): past it
+                        // a run posts what fits (64 at least) and says so on stderr
 };
 
 struct RxCaps {

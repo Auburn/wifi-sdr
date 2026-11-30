@@ -5,6 +5,7 @@
 
 #include <libusb.h>
 
+#include <algorithm>
 #include <chrono>
 #include <deque>
 #include <stdexcept>
@@ -30,12 +31,19 @@ inline void orphan_transfer(libusb_transfer *x, std::vector<uint8_t> &&buf) {
 
 class InOrderReader {
 public:
-  InOrderReader(libusb_device_handle *h, libusb_context *ctx, int depth) : _h(h), _ctx(ctx) {
-    _slots.resize(static_cast<size_t>(depth));
-  }
+  // Fewest transfers a ring runs with when usbfs memory runs short (the 8812BU's default below 20 MS/s).
+  static constexpr size_t kMinDepth = 64;
+
+  InOrderReader(libusb_device_handle *h, libusb_context *ctx, int depth)
+      : _h(h), _ctx(ctx), _want(static_cast<size_t>(std::max(depth, 1))) {}
   ~InOrderReader() { stop(); }
 
+  // Posts the ring. The kernel caps the memory of all posted usbfs transfers system-wide
+  // (usbcore.usbfs_memory_mb, 16 MiB by default: ~1000 of these, shared by every adapter); past it
+  // the submit fails with NO_MEM, and the ring runs with what it got, if that is kMinDepth or more
+  // (MEASURED: depth 1200 alone, or 768 next to an 8812CU streaming with 256, hit it).
   void start() {
+    _slots.resize(_want); // (after stop(): no transfer points into _slots any more)
     for (size_t i = 0; i < _slots.size(); i++) {
       Slot &s = _slots[i];
       s.buf.resize(16384);
@@ -43,9 +51,16 @@ public:
       if (!s.x)
         throw std::runtime_error("libusb_alloc_transfer");
       libusb_fill_bulk_transfer(s.x, _h, 0x84, s.buf.data(), static_cast<int>(s.buf.size()), cb, &s, 0);
-      submit(i);
+      if (const int rc = post(i)) {
+        if (rc != LIBUSB_ERROR_NO_MEM || i < kMinDepth)
+          throw std::runtime_error(std::string("bulk-IN submit: ") + libusb_error_name(rc));
+        libusb_free_transfer(s.x);
+        _slots.resize(i); // (shrinking keeps the posted slots where they are)
+        break;
+      }
     }
   }
+  size_t depth() const { return _slots.size(); } // transfers posted by start()
   // Next completed transfer (head of the queue); false on timeout.
   struct Done {
     const uint8_t *data;
@@ -113,17 +128,23 @@ private:
     bool busy = false;
   };
   static void LIBUSB_CALL cb(libusb_transfer *x) { static_cast<Slot *>(x->user_data)->busy = false; }
-  void submit(size_t i) {
+  int post(size_t i) {
     _slots[i].busy = true;
     if (const int rc = libusb_submit_transfer(_slots[i].x)) {
       _slots[i].busy = false;
-      throw std::runtime_error(std::string("bulk-IN submit: ") + libusb_error_name(rc));
+      return rc;
     }
     _fifo.push_back(i);
+    return 0;
+  }
+  void submit(size_t i) {
+    if (const int rc = post(i))
+      throw std::runtime_error(std::string("bulk-IN submit: ") + libusb_error_name(rc));
   }
 
   libusb_device_handle *_h;
   libusb_context *_ctx;
+  size_t _want;
   std::vector<Slot> _slots;
   std::deque<size_t> _fifo;
 };
