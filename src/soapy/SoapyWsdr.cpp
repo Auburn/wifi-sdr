@@ -17,22 +17,25 @@
 //   sample rate  native LA rates, no resampling: 2.5 / 5 MS/s on USB 2; on USB 3 also 10 / 20 / 40 MS/s.
 //                At 40 MS/s the radio runs at 40 MHz channel width with the vendor 40 MHz RX DFIR, so
 //                the whole +-20 MHz is real (bandwidth 40 MHz; setBandwidth <= 25 MHz forces the 20 MHz
-//                path). Below 40 MS/s it stays at 20 MHz width (bandwidth min(rate, 18.4 MHz)):
-//                devourer's BW20 DFIR is what limits the band (FINDINGS §4, notes/wide-tap.md)
+//                path). Below 40 MS/s the band is devourer's BW20 DFIR (bandwidth min(rate, 18.4 MHz);
+//                FINDINGS §4, notes/wide-tap.md); the 8812BU at 20 MS/s tunes a 40 MHz channel under
+//                it (no frozen-sample runs; 20 MHz at the ends of 5 GHz), as wsdr::Receiver does
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
-//                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s and at 20 MS/s
-//                (20 MHz width, as here); its lower rates select samples without a filter, so there
-//                the two channels are separate receivers
+//                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s; its lower rates
+//                select samples without a filter, so there the two channels are separate receivers
 //   gain         one element "IGI", 0..49 dB in ~0.95 dB steps (8812CU: 0..52 dB, ~1.0 dB; fixed-gain
 //                mode, OFDM CCA off);
 //                gain mode "automatic" hands gain to the chip's AGC (gain steps during frames)
 //   format       CS16 (native: 12-bit << 4) or CF32 (/2048); DC removed
 //                unless DC offset mode is turned off
-// Every setting change restarts the stream (tens of ms; ~150 ms for a retune), so the chip is never
-// touched while it streams. USB 3 works on a good host controller (here xHCI 67:00.3; 65:00.3 wedges
-// C2H, FINDINGS §4); a wedged stream is logged and restarted.
+// The radio is a wsdr::Receiver: a setting change restarts the stream (tens of ms; ~150 ms for a
+// retune) unless the hardware stays as it is (a frequency inside the same 5 MHz step, DC offset mode,
+// a gain on the 8812BU, which applies it while streaming). A stream fault restarts the run; repeated
+// faults re-open the adapter in place (the 8812BU's RX-DMA stall); a lost adapter, or one that keeps
+// failing, ends the stream with SOAPY_SDR_STREAM_ERROR. USB 3 works on a good host controller (here
+// xHCI 67:00.3; 65:00.3 wedges C2H, FINDINGS §4).
 #include <SoapySDR/Device.hpp>
 #include <SoapySDR/Formats.hpp>
 #include <SoapySDR/Logger.hpp>
@@ -50,7 +53,6 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "iqdsp.h"
@@ -61,86 +63,79 @@
 #include "stream_cu.h"
 
 using namespace wsdr;
-using clk = std::chrono::steady_clock;
 
 namespace {
 
-// Measured dB per IGI step: 8822B 0.95, 8822C ~1.0 (FINDINGS §4). Range IGI 0x1C..0x50.
-constexpr double kGainStepB = 0.95, kGainStepC = 1.0;
-double gain_step(bool cu) { return cu ? kGainStepC : kGainStepB; }
-double gain_max(bool cu) { return (0x50 - 0x1C) * gain_step(cu); }
+constexpr double kAnalogBw = 18.4e6; // measured -3 dB width of the LA tap (+-9.2 MHz) under the BW20 DFIR
 
-struct Settings {
-  double freq = 5180e6;
-  int rate_sel = 5; // fs = 80 MHz >> rate_sel: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 MS/s
-  bool agc = false;
-  double gain_db = 30;
-  bool dc_remove = true;
-  bool wide = true; // at 40 MS/s: 40 MHz channel width + vendor BW40 DFIR (setBandwidth <= 25 MHz clears)
-};
-
-// Channel width in use: 40 MHz only at 40 MS/s (a 40 MHz band would alias at lower rates).
-int width_of(const Settings &s) { return s.rate_sel == 1 && s.wide ? 40 : 20; }
-
-double rate_of(int rate_sel) { return 80e6 / (1 << rate_sel); }
-constexpr double kAnalogBw = 18.4e6; // measured -3 dB width of the LA tap (+-9.2 MHz), any channel width
-
-int igi_for(double db, bool cu) {
-  return std::clamp(0x50 - static_cast<int>(std::lround(db / gain_step(cu))), 0x1C, 0x50);
-}
-
-// Single-producer / single-consumer sample ring (complex float, LA units). Overflow drops the
-// incoming block and is reported once to the reader.
-class Ring {
+// The Receiver's banks, raw, from its stream thread to readStream: the sink only copies (receiver.h).
+// Single producer / single consumer over fixed 64 KiB slots; a slot is filled or read outside the lock.
+// A full ring drops the incoming bank and reports an overflow once to the reader.
+class BankRing {
 public:
-  void reset(size_t cap) {
+  static constexpr size_t kBytes = Stream8822b::kBankBytes;
+  void reset(size_t slots) { // (no stream running)
     std::lock_guard<std::mutex> l(_m);
-    _buf.assign(cap, cf(0));
+    if (_meta.size() != slots) {
+      _buf.reset(new uint8_t[slots * kBytes]); // (not zero-filled: pages are touched as banks arrive)
+      _meta.assign(slots, {});
+    }
     _head = _tail = _count = 0;
-    _ovf = false;
+    _ovf = _stop = false;
   }
-  void push(const cf *x, size_t n) {
+  void push(const uint8_t *bank, size_t bytes, const BankMeta &m) {
+    size_t i;
     {
       std::lock_guard<std::mutex> l(_m);
-      if (n > _buf.size() - _count) {
+      if (_count == _meta.size()) {
         _ovf = true;
         return;
       }
-      const size_t first = std::min(n, _buf.size() - _head);
-      std::memcpy(&_buf[_head], x, first * sizeof(cf));
-      std::memcpy(&_buf[0], x + first, (n - first) * sizeof(cf));
-      _head = (_head + n) % _buf.size();
-      _count += n;
+      i = _head;
+    }
+    std::memcpy(&_buf[i * kBytes], bank, std::min(bytes, kBytes));
+    _meta[i] = m;
+    {
+      std::lock_guard<std::mutex> l(_m);
+      _head = (_head + 1) % _meta.size();
+      _count++;
     }
     _cv.notify_one();
   }
-  // >0 samples copied, 0 timeout, -1 overflow pending (cleared), -2 woken by stop.
-  int pop(cf *out, size_t n, long timeout_us, const std::atomic<bool> &active) {
+  // The oldest bank, valid until release(): 1, or 0 timeout, -1 overflow pending (cleared), -2 stopped.
+  int front(const uint8_t *&bank, const BankMeta *&m, long timeout_us) {
     std::unique_lock<std::mutex> l(_m);
-    _cv.wait_for(l, std::chrono::microseconds(std::max(0L, timeout_us)),
-                 [&] { return _count > 0 || _ovf || !active; });
+    _cv.wait_for(l, std::chrono::microseconds(std::max(0L, timeout_us)), [&] { return _count || _ovf || _stop; });
     if (_ovf) {
       _ovf = false;
       return -1;
     }
     if (!_count)
-      return active ? 0 : -2;
-    const size_t k = std::min(n, _count);
-    const size_t first = std::min(k, _buf.size() - _tail);
-    std::memcpy(out, &_buf[_tail], first * sizeof(cf));
-    std::memcpy(out + first, &_buf[0], (k - first) * sizeof(cf));
-    _tail = (_tail + k) % _buf.size();
-    _count -= k;
-    return static_cast<int>(k);
+      return _stop ? -2 : 0;
+    bank = &_buf[_tail * kBytes];
+    m = &_meta[_tail];
+    return 1;
   }
-  void wake() { _cv.notify_all(); }
+  void release() {
+    std::lock_guard<std::mutex> l(_m);
+    _tail = (_tail + 1) % _meta.size();
+    _count--;
+  }
+  void stop() {
+    {
+      std::lock_guard<std::mutex> l(_m);
+      _stop = true;
+    }
+    _cv.notify_all();
+  }
 
 private:
   std::mutex _m;
   std::condition_variable _cv;
-  std::vector<cf> _buf;
+  std::unique_ptr<uint8_t[]> _buf;
+  std::vector<BankMeta> _meta;
   size_t _head = 0, _tail = 0, _count = 0;
-  bool _ovf = false;
+  bool _ovf = false, _stop = false;
 };
 
 struct WsdrStream {
@@ -148,53 +143,90 @@ struct WsdrStream {
   std::vector<size_t> channels; // 0 = path A, 1 = path B
 };
 
+// readStream's side: a bank -> the client's channels (unpack, DC block, the requested frequency shifted
+// to 0 Hz). DSP state starts over with every stream run (BankMeta::gen).
+class BankDsp {
+public:
+  explicit BankDsp(std::vector<size_t> chans)
+      : _chans(std::move(chans)), _x(_chans.size(), std::vector<cf>(kN)), _dc(_chans.size()), _nco(_chans.size()) {}
+  void operator()(const uint8_t *bank, const BankMeta &m, bool dc) {
+    if (m.gen != _gen || m.shift_hz != _shift || m.fs != _fs) {
+      if (m.gen != _gen)
+        for (auto &d : _dc)
+          d.reset();
+      for (auto &o : _nco)
+        o.set(m.shift_hz, m.fs);
+      _gen = m.gen;
+      _shift = m.shift_hz;
+      _fs = m.fs;
+    }
+    for (size_t i = 0; i < kN; i++) {
+      uint64_t v;
+      std::memcpy(&v, bank + 8 * i, 8);
+      for (size_t k = 0; k < _chans.size(); k++)
+        _x[k][i] = _chans[k] == 0 ? cf(static_cast<float>(la_i(v)), static_cast<float>(la_q(v)))
+                                  : cf(static_cast<float>(path_b_i(v, m.cu)), static_cast<float>(path_b_q(v, m.cu)));
+    }
+    for (size_t k = 0; k < _chans.size(); k++) {
+      if (dc)
+        _dc[k].process(_x[k].data(), kN);
+      _nco[k].process(_x[k].data(), kN);
+    }
+    pos = 0;
+  }
+  static constexpr size_t kN = Stream8822b::kBankSamples;
+  size_t left() const { return kN - pos; }
+  const cf *at(size_t k) const { return _x[k].data() + pos; }
+  size_t pos = kN; // samples of the current bank already handed out
+
+private:
+  std::vector<size_t> _chans;
+  std::vector<std::vector<cf>> _x;
+  std::vector<DcBlock> _dc;
+  std::vector<Nco> _nco;
+  uint32_t _gen = 0;
+  double _shift = 0, _fs = 0;
+};
+
 SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args);
 
 class SoapyWsdr : public SoapySDR::Device {
 public:
-  explicit SoapyWsdr(const SoapySDR::Kwargs &args) {
+  explicit SoapyWsdr(const SoapySDR::Kwargs &args) : _rx(std::make_shared<Logger>()) {
+    RxSettings initial; // (2.5 MS/s)
     if (args.count("freq"))
-      _set.freq = std::stod(args.at("freq"));
-    OpenOpts o;
-    o.pid = kPid8812bu;
+      initial.freq = std::stod(args.at("freq"));
+    uint16_t pid = kPid8812bu;
     if (args.count("pid")) {
-      o.pid = static_cast<uint16_t>(std::stoul(args.at("pid"), nullptr, 0));
+      pid = static_cast<uint16_t>(std::stoul(args.at("pid"), nullptr, 0));
     } else {
       const auto found = find_wsdr(args); // 8812BU entries first
       if (!found.empty())
-        o.pid = static_cast<uint16_t>(std::stoul(found.front().at("pid"), nullptr, 0));
+        pid = static_cast<uint16_t>(std::stoul(found.front().at("pid"), nullptr, 0));
     }
+    int bus = -1;
     if (args.count("bus")) { // pick one of several identical adapters (as find_wsdr lists them)
       const std::string &b = args.at("bus");
       char *end = nullptr;
       const long v = std::strtol(b.c_str(), &end, 10);
       if (b.empty() || *end || v < 0)
         throw std::runtime_error("wsdr: bad bus=" + b);
-      o.bus = static_cast<int>(v);
+      bus = static_cast<int>(v);
     }
-    if (args.count("port"))
-      o.port = args.at("port");
-    _cu = jaguar3_pid(o.pid);
-    _eu = o.pid == kPid8812eu;
-    o.channel = Receiver::channel_for(_set.freq, 20); // (opens at 20 MHz: the centre is the primary)
-    o.thermal_track = false; // no host register traffic while streaming
-    _s = std::make_unique<Session>(std::make_shared<Logger>());
-    _s->open(o); // throws on failure; SoapySDR reports it to the client
-    if (_cu)
-      _s->reg().set_cap(4); // the 8822C hangs on >= 4 KiB EP0 block transfers (notes/cu-custom-code.md)
-    _channel = o.channel;
-    SoapySDR::logf(SOAPY_SDR_INFO, "wsdr: %s on USB %d, sample rates up to %.1f MS/s", _s->chip().c_str(),
-                   _s->superspeed() ? 3 : 2, rate_of(min_rate_sel()) / 1e6);
+    _rx.open(pid, initial, bus, args.count("port") ? args.at("port") : std::string()); // throws; SoapySDR reports it
+    _caps = _rx.caps();
+    SoapySDR::logf(SOAPY_SDR_INFO, "wsdr: %s on USB %d, sample rates up to %.1f MS/s", _caps.chip.c_str(),
+                   _caps.superspeed ? 3 : 2, Receiver::rate_of(_caps.min_rate_sel) / 1e6);
   }
 
   ~SoapyWsdr() override { stop_worker(); }
 
   // ---- identification ----
   std::string getDriverKey() const override { return "wsdr"; }
-  std::string getHardwareKey() const override { return _s->chip(); } // RTL8822B / RTL8822C / RTL8822E
+  std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E
   SoapySDR::Kwargs getHardwareInfo() const override {
-    return {{"chip", _s->chip()}, {"usb", _s->superspeed() ? "3" : "2"},
-            {"path", std::string("A (ch 0), B (ch 1); B leads A by ") + (_cu ? "~370-400 ns" : "~146 ns")},
+    return {{"chip", _caps.chip}, {"usb", _caps.superspeed ? "3" : "2"},
+            {"path", std::string("A (ch 0), B (ch 1); B leads A by ") + (_caps.cu ? "~370-400 ns" : "~146 ns")},
             {"source", "LA ring, C2H bank streamer"}};
   }
 
@@ -241,11 +273,23 @@ public:
       return SOAPY_SDR_NOT_SUPPORTED;
     if (_active)
       return 0;
-    _chans = reinterpret_cast<WsdrStream *>(_stream.get())->channels;
-    _ring.reset(_chans.size() * static_cast<size_t>(rate_of(min_rate_sel()) / 4)); // 0.25 s at the fastest rate
+    std::vector<size_t> chans;
+    {
+      std::lock_guard<std::mutex> l(_streamm);
+      if (!_stream)
+        return SOAPY_SDR_STREAM_ERROR;
+      chans = _stream->channels;
+    }
+    // 0.25 s at the fastest rate (USB 3: 1221 banks, 80 MB; USB 2: 153 banks)
+    _ring.reset(static_cast<size_t>(std::ceil(Receiver::rate_of(_caps.min_rate_sel) / 4 / BankDsp::kN)));
+    _dsp = std::make_unique<BankDsp>(chans);
+    try {
+      _rx.start([this](const uint8_t *b, size_t n, const BankMeta &m) { _ring.push(b, n, m); });
+    } catch (const std::exception &e) { // e.g. the adapter is gone after a failed in-place re-open
+      SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", e.what());
+      return SOAPY_SDR_STREAM_ERROR;
+    }
     _active = true;
-    _restart = false;
-    _worker = std::thread([this] { worker(); });
     return 0;
   }
   int deactivateStream(SoapySDR::Stream *, const int flags, const long long) override {
@@ -254,39 +298,68 @@ public:
     stop_worker();
     return 0;
   }
+  // Hands out what the current bank has left, then whole banks already waiting (no more waiting).
   int readStream(SoapySDR::Stream *stream, void *const *buffs, const size_t numElems, int &flags, long long &timeNs,
                  const long timeoutUs) override {
     flags = 0;
     timeNs = 0;
     auto *st = reinterpret_cast<WsdrStream *>(stream);
-    const size_t w = st->channels.size(); // the ring holds frames of w samples (one per channel)
-    if (_tmp.size() < numElems * w)
-      _tmp.resize(numElems * w);
-    const int got = _ring.pop(_tmp.data(), numElems * w, timeoutUs, _active);
-    if (got == -1)
-      return SOAPY_SDR_OVERFLOW;
-    if (got == -2)
+    if (!_active || !_dsp)
       return SOAPY_SDR_STREAM_ERROR;
-    if (got == 0)
-      return SOAPY_SDR_TIMEOUT;
-    const int n = got / static_cast<int>(w);
-    for (size_t k = 0; k < w; k++) {
-      if (st->format == SOAPY_SDR_CS16) {
-        auto *o = static_cast<int16_t *>(buffs[k]);
-        for (int i = 0; i < n; i++) {
-          const cf v = _tmp[i * w + k];
-          o[2 * i] = static_cast<int16_t>(std::clamp(std::lrint(v.real() * 16.f), -32768L, 32767L));
-          o[2 * i + 1] = static_cast<int16_t>(std::clamp(std::lrint(v.imag() * 16.f), -32768L, 32767L));
+    BankDsp &d = *_dsp;
+    size_t out = 0;
+    while (out < numElems) {
+      if (!d.left()) {
+        if (_ovf_next)
+          break;
+        const uint8_t *bank;
+        const BankMeta *m;
+        const int r = _ring.front(bank, m, out ? 0 : timeoutUs);
+        if (r == -1) {
+          _ovf_next = true; // (reported now if nothing was read yet, else on the next call)
+          break;
         }
-      } else {
-        auto *o = static_cast<float *>(buffs[k]);
-        for (int i = 0; i < n; i++) {
-          o[2 * i] = _tmp[i * w + k].real() / 2048.f;
-          o[2 * i + 1] = _tmp[i * w + k].imag() / 2048.f;
+        if (r == -2)
+          return out ? static_cast<int>(out) : SOAPY_SDR_STREAM_ERROR;
+        if (r == 0)
+          break;
+        d(bank, *m, _dc_remove.load(std::memory_order_relaxed));
+        _ring.release();
+      }
+      const size_t n = std::min(numElems - out, d.left());
+      for (size_t k = 0; k < st->channels.size(); k++) {
+        const cf *x = d.at(k);
+        if (st->format == SOAPY_SDR_CS16) {
+          auto *o = static_cast<int16_t *>(buffs[k]) + 2 * out;
+          for (size_t i = 0; i < n; i++) {
+            o[2 * i] = static_cast<int16_t>(std::clamp(std::lrint(x[i].real() * 16.f), -32768L, 32767L));
+            o[2 * i + 1] = static_cast<int16_t>(std::clamp(std::lrint(x[i].imag() * 16.f), -32768L, 32767L));
+          }
+        } else {
+          auto *o = static_cast<float *>(buffs[k]) + 2 * out;
+          for (size_t i = 0; i < n; i++) {
+            o[2 * i] = x[i].real() / 2048.f;
+            o[2 * i + 1] = x[i].imag() / 2048.f;
+          }
         }
       }
+      d.pos += n;
+      out += n;
     }
-    return n;
+    if (out)
+      return static_cast<int>(out);
+    if (_ovf_next) {
+      _ovf_next = false;
+      return SOAPY_SDR_OVERFLOW;
+    }
+    // The Receiver re-opens the adapter after repeated faults; Lost/Error end its worker for good.
+    const RxStatus rs = _rx.status();
+    if (!rs.running && (rs.state == RxState::Lost || rs.state == RxState::Error)) {
+      if (!_reported.exchange(true))
+        SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", rs.error.c_str());
+      return SOAPY_SDR_STREAM_ERROR;
+    }
+    return SOAPY_SDR_TIMEOUT;
   }
 
   // ---- antenna ----
@@ -296,12 +369,10 @@ public:
   void setAntenna(const int, const size_t, const std::string &) override {}
   std::string getAntenna(const int, const size_t) const override { return "RX"; }
 
-  // ---- DC offset (host-side DC removal) ----
+  // ---- DC offset (host-side DC removal; no restart) ----
   bool hasDCOffsetMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX; }
-  void setDCOffsetMode(const int, const size_t, const bool automatic) override {
-    update([&](Settings &s) { s.dc_remove = automatic; });
-  }
-  bool getDCOffsetMode(const int, const size_t) const override { return get().dc_remove; }
+  void setDCOffsetMode(const int, const size_t, const bool automatic) override { _dc_remove = automatic; }
+  bool getDCOffsetMode(const int, const size_t) const override { return _dc_remove; }
 
   // ---- gain ----
   std::vector<std::string> listGains(const int dir, const size_t) const override {
@@ -309,20 +380,18 @@ public:
   }
   bool hasGainMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX; }
   void setGainMode(const int, const size_t, const bool automatic) override {
-    update([&](Settings &s) { s.agc = automatic; });
+    update([&](RxSettings &s) { s.agc = automatic; });
   }
-  bool getGainMode(const int, const size_t) const override { return get().agc; }
+  bool getGainMode(const int, const size_t) const override { return _rx.settings().agc; }
   void setGain(const int, const size_t, const double value) override {
-    update([&](Settings &s) { s.gain_db = std::clamp(value, 0.0, gain_max(_cu)); });
+    update([&](RxSettings &s) { s.gain_db = value; }); // (the Receiver clamps it)
   }
   void setGain(const int dir, const size_t ch, const std::string &, const double value) override {
     setGain(dir, ch, value);
   }
-  double getGain(const int, const size_t) const override { return get().gain_db; }
+  double getGain(const int, const size_t) const override { return _rx.settings().gain_db; }
   double getGain(const int dir, const size_t ch, const std::string &) const override { return getGain(dir, ch); }
-  SoapySDR::Range getGainRange(const int, const size_t) const override {
-    return {0, gain_max(_cu), gain_step(_cu)};
-  }
+  SoapySDR::Range getGainRange(const int, const size_t) const override { return {0, _caps.gain_max, _caps.gain_step}; }
   SoapySDR::Range getGainRange(const int dir, const size_t ch, const std::string &) const override {
     return getGainRange(dir, ch);
   }
@@ -332,18 +401,18 @@ public:
     return dir == SOAPY_SDR_RX ? std::vector<std::string>{"RF"} : std::vector<std::string>{};
   }
   void setFrequency(const int, const size_t, const double frequency, const SoapySDR::Kwargs &) override {
-    update([&](Settings &s) { s.freq = frequency; });
+    update([&](RxSettings &s) { s.freq = frequency; });
   }
   void setFrequency(const int dir, const size_t ch, const std::string &, const double frequency,
                     const SoapySDR::Kwargs &args) override {
     setFrequency(dir, ch, frequency, args);
   }
-  double getFrequency(const int, const size_t) const override { return get().freq; }
+  double getFrequency(const int, const size_t) const override { return _rx.settings().freq; }
   double getFrequency(const int dir, const size_t ch, const std::string &) const override {
     return getFrequency(dir, ch);
   }
   SoapySDR::RangeList getFrequencyRange(const int, const size_t) const override {
-    if (_eu) // no 2.4 GHz front end on the 8812EU board (it tunes there, but streams the ADC floor)
+    if (_caps.pid == kPid8812eu) // no 2.4 GHz front end on the 8812EU board (it tunes there, but streams the ADC floor)
       return {SoapySDR::Range(5.080e9, 6.165e9)};
     return {SoapySDR::Range(2.400e9, 2.500e9), SoapySDR::Range(5.080e9, 6.165e9)};
   }
@@ -354,174 +423,80 @@ public:
   // ---- sample rate / bandwidth ----
   void setSampleRate(const int, const size_t, const double rate) override {
     int rs = 5;
-    for (int r = 5; r >= min_rate_sel(); r--)
-      if (std::abs(rate - rate_of(r)) < std::abs(rate - rate_of(rs)))
+    for (int r = 5; r >= _caps.min_rate_sel; r--)
+      if (std::abs(rate - Receiver::rate_of(r)) < std::abs(rate - Receiver::rate_of(rs)))
         rs = r;
-    if (std::abs(rate - rate_of(rs)) > 1)
-      SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.0f S/s not supported, using %.0f", rate, rate_of(rs));
-    update([&](Settings &s) { s.rate_sel = rs; });
+    if (std::abs(rate - Receiver::rate_of(rs)) > 1)
+      SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.0f S/s not supported, using %.0f", rate, Receiver::rate_of(rs));
+    update([&](RxSettings &s) { s.rate_sel = rs; });
   }
-  double getSampleRate(const int, const size_t) const override { return rate_of(get().rate_sel); }
+  double getSampleRate(const int, const size_t) const override { return Receiver::rate_of(_rx.settings().rate_sel); }
   std::vector<double> listSampleRates(const int, const size_t) const override {
     std::vector<double> v;
-    for (int r = 5; r >= min_rate_sel(); r--)
-      v.push_back(rate_of(r));
+    for (int r = 5; r >= _caps.min_rate_sel; r--)
+      v.push_back(Receiver::rate_of(r));
     return v;
   }
   SoapySDR::RangeList getSampleRateRange(const int, const size_t) const override {
     SoapySDR::RangeList v;
-    for (int r = 5; r >= min_rate_sel(); r--)
-      v.emplace_back(rate_of(r), rate_of(r));
+    for (int r = 5; r >= _caps.min_rate_sel; r--)
+      v.emplace_back(Receiver::rate_of(r), Receiver::rate_of(r));
     return v;
   }
   void setBandwidth(const int, const size_t, const double bw) override {
-    update([&](Settings &s) { s.wide = bw <= 0 || bw > 25e6; });
+    update([&](RxSettings &s) { s.wide = bw <= 0 || bw > 25e6; });
   }
-  double getBandwidth(const int dir, const size_t ch) const override {
-    return width_of(get()) == 40 ? 40e6 : std::min(getSampleRate(dir, ch), kAnalogBw);
+  double getBandwidth(const int, const size_t) const override {
+    const RxSettings s = _rx.settings();
+    return Receiver::full_width(s, _caps.cu) ? Receiver::width_of(s, _caps.cu) * 1e6
+                                              : std::min(Receiver::rate_of(s.rate_sel), kAnalogBw);
   }
   std::vector<double> listBandwidths(const int dir, const size_t ch) const override {
-    if (get().rate_sel == 1)
+    if (_rx.settings().rate_sel == 1)
       return {kAnalogBw, 40e6};
     return {getBandwidth(dir, ch)};
   }
 
 private:
-  // USB 2 carries ~44 MB/s of C2H (5 MS/s at 8 B/sample); USB 3 carries 40 MS/s (320 MB/s). The
-  // 8812CU streamer is verified on USB 2 only.
-  int min_rate_sel() const { return _s->superspeed() && !_cu ? 1 : 4; }
-  size_t nch() const { return 2; } // paths A and B (8812BU: LA dma_type 4)
+  size_t nch() const { return static_cast<size_t>(_caps.paths); } // A and B (8812BU: LA dma_type 4)
 
-  Settings get() const {
-    std::lock_guard<std::mutex> l(_setm);
-    return _set;
-  }
-  // Setters only record the change; the worker applies it between stream runs.
+  // The Receiver applies a change between stream runs, or while streaming when the hardware stays as
+  // it is (a frequency inside the same 5 MHz step; a gain on the 8812BU). Serialized: two setters on
+  // different threads (a client's UI and its stream thread) must not drop each other's change. Warns
+  // when the frequency sits off the capture's centre (the band edge on that side is aliased) or
+  // outside it, for every setting that moves it (frequency, rate, bandwidth).
   template <class F> void update(F f) {
-    {
-      std::lock_guard<std::mutex> l(_setm);
-      f(_set);
-      _last_change = clk::now();
-    }
-    _restart = true;
+    std::lock_guard<std::mutex> l(_updm);
+    RxSettings s = _rx.settings();
+    f(s);
+    _rx.set(s);
+    const RxSettings n = _rx.settings(); // (as the hardware takes it)
+    const double fs = Receiver::rate_of(n.rate_sel), shift = n.freq - Receiver::centre_for(n, _caps.cu);
+    if (std::abs(shift) > 0.05 * fs && (n.freq != _warned.freq || n.rate_sel != _warned.rate_sel || n.wide != _warned.wide))
+      SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.3f MHz is %.0f kHz from the nearest centre; the band edge on that "
+                     "side is aliased%s", n.freq / 1e6, shift / 1e3,
+                     Receiver::in_reach(n, _caps.cu) ? "" : " (outside the capture)");
+    _warned = n;
   }
 
   void stop_worker() {
     _active = false;
-    _restart = true;
-    _ring.wake();
-    if (_worker.joinable())
-      _worker.join();
+    _ring.stop();
+    _rx.stop();
+    _reported = false;
   }
 
-  // Owns the device while active: (re)configure, stream until a setting changes or a fault, repeat.
-  void worker() {
-    constexpr size_t kN = Stream8822b::kBankSamples;
-    static_assert(kN == Stream8822c::kBankSamples);
-    const std::vector<size_t> chans = _chans;
-    const size_t w = chans.size();
-    std::vector<std::vector<cf>> x(w, std::vector<cf>(kN));
-    std::vector<cf> frames(kN * w);
-    while (_active) {
-      // Let a burst of setter calls settle before restarting.
-      for (;;) {
-        clk::time_point last;
-        {
-          std::lock_guard<std::mutex> l(_setm);
-          last = _last_change;
-        }
-        if (!_active || clk::now() - last >= std::chrono::milliseconds(30))
-          break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      }
-      if (!_active)
-        break;
-      _restart = false;
-      const Settings cur = get();
-      const int width = width_of(cur);
-      const int ch = Receiver::channel_for(cur.freq, width); // the centre channel (Receiver's mapping)
-      const double src = rate_of(cur.rate_sel);
-      const double centre = Receiver::centre_of(ch);
-      const double shift = cur.freq - centre;
-      if (std::abs(shift) > 0.05 * src)
-        SoapySDR::logf(SOAPY_SDR_WARNING,
-                       "wsdr: %.3f MHz is %.0f kHz off the 5 MHz grid; the band edge on that side is aliased",
-                       cur.freq / 1e6, shift / 1e3);
-      try {
-        if (ch != _channel || width != _width) {
-          const Receiver::Primary p = Receiver::primary_for(ch, width);
-          _s->tune(p.channel, width, p.offset);
-          _channel = ch;
-          _width = width;
-        }
-      } catch (const std::exception &e) {
-        _channel = 0; // devourer may have half-programmed the new channel: tune again next time (as Receiver)
-        SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: retune to channel %d failed: %s", ch, e.what());
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        continue;
-      }
-      std::vector<DcBlock> dc(w);
-      std::vector<Nco> nco(w);
-      for (auto &n : nco)
-        n.set(shift, src);
-      StreamCfg c;
-      c.la.rate_sel = cur.rate_sel;
-      // >= 20 MS/s needs ~13 ms of posted URBs; the 8812CU wants ~100 ms (FINDINGS §4)
-      c.depth = _cu || cur.rate_sel <= 2 ? 256 : 64;
-      c.la.igi = cur.agc ? -1 : igi_for(cur.gain_db, _cu);
-      c.la.no_cca = !cur.agc;
-      c.la.dfir = width == 40 ? 40 : 0; // 0 leaves devourer's BW20 DFIR (the 20 MHz path); 8822B only
-      if (!_cu)
-        c.la.dma_type = kDmaBothPaths8822b; // paths A and B in one word
-      const auto on_bank = [&](const uint8_t *bank, const BankInfo &) {
-        for (size_t i = 0; i < kN; i++) {
-          uint64_t v;
-          std::memcpy(&v, bank + 8 * i, 8);
-          for (size_t k = 0; k < w; k++)
-            x[k][i] = chans[k] == 0
-                          ? cf(static_cast<float>(la_i(v)), static_cast<float>(la_q(v)))
-                          : cf(static_cast<float>(path_b_i(v, _cu)), static_cast<float>(path_b_q(v, _cu)));
-        }
-        for (size_t k = 0; k < w; k++) {
-          if (cur.dc_remove)
-            dc[k].process(x[k].data(), kN);
-          nco[k].process(x[k].data(), kN);
-        }
-        if (w == 1) {
-          _ring.push(x[0].data(), kN);
-        } else {
-          for (size_t i = 0; i < kN; i++)
-            for (size_t k = 0; k < w; k++)
-              frames[i * w + k] = x[k][i];
-          _ring.push(frames.data(), frames.size());
-        }
-        return _active.load();
-      };
-      const StreamStats ss = _cu ? Stream8822c(*_s, c).run(on_bank, &_restart)
-                                 : Stream8822b(*_s, c).run(on_bank, &_restart);
-      if (!ss.error.empty() && !_restart && _active) {
-        SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: stream fault after %llu banks (%s); restarting",
-                       static_cast<unsigned long long>(ss.banks), ss.error.c_str());
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      }
-    }
-  }
-
-  std::unique_ptr<Session> _s;
-  bool _cu = false;              // RTL8812CU / RTL8812EU (Jaguar3)
-  bool _eu = false;              // RTL8812EU: 5 GHz only
-  std::vector<size_t> _chans{0}; // channels of the active stream
-  int _channel = 36;
-  int _width = 20;
-  mutable std::mutex _setm;
-  Settings _set;
-  clk::time_point _last_change{};
+  Receiver _rx;
+  RxCaps _caps;
+  std::atomic<bool> _dc_remove{true};
   std::mutex _streamm;
   std::unique_ptr<WsdrStream> _stream;
-  std::atomic<bool> _active{false}, _restart{false};
-  std::thread _worker;
-  Ring _ring;
-  std::vector<cf> _tmp;
+  std::atomic<bool> _active{false}, _reported{false};
+  std::mutex _updm;      // update()
+  RxSettings _warned;    // update(): the settings last warned about
+  BankRing _ring;
+  std::unique_ptr<BankDsp> _dsp; // readStream's (made by activateStream)
+  bool _ovf_next = false;        // readStream: an overflow to report on the next call
 };
 
 // Enumerate without opening: only USB descriptors, bus and port numbers.
