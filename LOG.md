@@ -332,3 +332,17 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - The "no first packet in 20 ms, starting again" retries show the stall's exact state (state 1,
   r7c0 800000cb) and cluster right before stalls (3 of 6, then 2 of 2 episodes; ~1 retry in 250 runs).
   They look like an early symptom of the RX path failing, not a cause. Open: what degrades it.
+
+## 2026-11-30 — the RX-DMA stall: per time, USB 3 only, not frames (8812BU, xHCI 67:00.3)
+- Same signature as 2026-11-22: mid-stream "no packet within timeout", then starts that arm (state 1,
+  r7c0 800000cb) and get nothing until a re-open. origin/main and #20-#22 alike (alternating runs:
+  40 MS/s 8 vs 4-9 restarts in 4 x 20 s; 20 MS/s at 2484 MHz 6 vs 8, at 5600 MHz 3 vs 0 in 4 x 8 s).
+- `wsdr_probe stream` (stops at the first fault), 15 s runs, fixed gain, CCA off, dma 4, USB 3:
+  20 MS/s at 2484 MHz 2 of 6, at 5600 MHz 1 of 6; 5 MS/s 1 of 6; 40 MS/s 2 of 6. Faults at 1.1-14.7 s
+  after the start, spread evenly: about one per 60-90 s of streaming whatever the rate, so per time,
+  not per transfer (the 65:00.3 wedge of 2026-10-25 was per request). On USB 2, 5 and 2.5 MS/s: 0 in
+  ~150 s.
+- strays 0 in every run (no MAC RX frame reaches bulk-IN), no xHCI message in the kernel log at a
+  stall, no USB 3 LPM on the port (no usb3_hardware_lpm_* attributes; power/control on).
+- Open: which side stops first (usbmon needs root), and whether another port, hub or cable changes
+  the rate.
