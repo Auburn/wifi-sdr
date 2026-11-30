@@ -23,7 +23,8 @@
 //       the C2H RX-path setup (PREFIX-c2h.txt), in rtw88 debugfs mac_N layout, for register diffs.
 //   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300] --fix none|clearhalt|rwrelease|cr|cr1|cr3|rxdmamode|agg|c2hreq|regs
 //       Stream until the RX-DMA stall, confirm a plain restart gets nothing, apply --fix, report whether a
-//       run gets packets again (FINDINGS "The RX-DMA stall"). Ends at the first stall it does not clear.
+//       run gets packets again (FINDINGS "The RX-DMA stall"). Ends at the first stall nothing clears. (A start
+//       retry cycles RXDMA_EN itself since the fix, so the restart now recovers too.)
 //   wsdr_probe stream --pid 0xb812 [--rate 5] [--seconds 10] [--out PREFIX] [--synthetic] [--guard-us 20]
 //       Continuous LA streaming (stream8822b.S): every ring bank shipped over C2H, reassembled and
 //       checked in order. --out writes PREFIX.cs16 (int16 I,Q, 12-bit << 4) + PREFIX.json. Path A;
@@ -878,6 +879,7 @@ int cmd_stallfix(Session &s, const Args &a) {
       std::printf("{\"ev\":\"start_fail\",\"error\":\"%s\"}\n", ss.error.c_str());
       return 1;
     }
+    const double t_mono = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     const uint32_t r284 = r.r32(0x0284), r288 = r.r32(0x0288), r294 = r.r32(0x0294);
     const StreamStats ctl = run(1.0); // the Receiver's restart
     std::string done;
@@ -887,14 +889,14 @@ int cmd_stallfix(Session &s, const Args &a) {
     for (const auto &f : steps)
       done += f + " (" + fix(f) + ") ";
     const StreamStats after = run(2.0);
-    std::printf("{\"ev\":\"stall\",\"n\":%d,\"at_bank\":%llu,\"error\":\"%s\",\"r284\":\"%08x\",\"r288\":\"%08x\","
+    std::printf("{\"ev\":\"stall\",\"t_mono\":%.6f,\"n\":%d,\"at_bank\":%llu,\"error\":\"%s\",\"r284\":\"%08x\",\"r288\":\"%08x\","
                 "\"r294\":\"%08x\",\"restart_banks\":%llu,\"fix\":\"%s\",\"after_banks\":%llu,\"after_error\":\"%s\"}\n",
-                stall++, static_cast<unsigned long long>(ss.banks), ss.error.c_str(), r284, r288, r294,
+                t_mono, stall++, static_cast<unsigned long long>(ss.banks), ss.error.c_str(), r284, r288, r294,
                 static_cast<unsigned long long>(ctl.banks), done.c_str(), static_cast<unsigned long long>(after.banks),
                 after.error.c_str());
     std::fflush(stdout);
-    if (ctl.banks || !after.banks)
-      return ctl.banks ? 0 : 1; // not the wedge, or not recovered: a re-open is needed either way
+    if (!ctl.banks && !after.banks)
+      return 1; // not recovered: only a re-open clears it
   }
   return 0;
 }

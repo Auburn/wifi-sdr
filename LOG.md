@@ -348,3 +348,8 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   EP0 still answering in ~0.1 ms. `wsdr_probe stallfix`: cycling RXDMA_EN (REG_CR bit 3) clears the
   wedge (6 of 6); the streamer does it on a start retry. 40 MS/s, 5 min: 11 re-opens / 36.53 MS/s
   before, 0 / 39.39 MS/s after. FINDINGS "The RX-DMA stall and its recovery".
+- Then the port: xHCI trace (mono clock) on bus 6 over 9 stalls in 240 s at 40 MS/s: no port status
+  or link-state event and no error completion before any of them. Moved to bus 8 (67:00.4): 0 stalls
+  in 240 s of `stallfix`, and 0 restarts / 39.99 MS/s in 5 min with and without the fix. The trigger
+  is per port; the host never sees it. `stallfix` now keeps going after a stall the restart itself
+  clears, and its stall line has `t_mono` (CLOCK_MONOTONIC) to line up with an ftrace.
