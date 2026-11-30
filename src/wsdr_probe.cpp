@@ -21,6 +21,9 @@
 //   wsdr_probe regs --pid 0xb812 --dump PREFIX
 //       Dump MAC 0x000-0x7ff, 0x1000-0x17ff and 0xfe00-0xfe7f after bring-up (PREFIX-init.txt) and after
 //       the C2H RX-path setup (PREFIX-c2h.txt), in rtw88 debugfs mac_N layout, for register diffs.
+//   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300]
+//       Stream and report every RX-DMA stall and whether the restart after it gets packets (FINDINGS "The
+//       RX-DMA stall"). Ends early at a stall the restart does not clear.
 //   wsdr_probe stream --pid 0xb812 [--rate 5] [--seconds 10] [--out PREFIX] [--synthetic] [--guard-us 20]
 //       Continuous LA streaming (stream8822b.S): every ring bank shipped over C2H, reassembled and
 //       checked in order. --out writes PREFIX.cs16 (int16 I,Q, 12-bit << 4) + PREFIX.json. Path A;
@@ -65,6 +68,8 @@
 #include "marker8822b.h"
 #include "session.h"
 #include "stream88xx.h"
+
+#include <libusb.h>
 
 using namespace wsdr;
 using clk = std::chrono::steady_clock;
@@ -805,6 +810,45 @@ int cmd_tapscan(Session &s, const Args &a) {
 
 std::atomic<bool> g_stop{false};
 
+// stallfix: stream for --seconds and report every RX-DMA stall (mid-stream "no packet"): the stream
+// registers at the stall, CLOCK_MONOTONIC (t_mono, to line up with an ftrace), and the banks of the
+// restart after it (as the Receiver's; its start retry cycles RXDMA_EN). Ends early at a stall the
+// restart does not clear. The register resets tried before that fix (--fix, 6 of 6 for RXDMA_EN): 75a952d.
+int cmd_stallfix(Session &s, const Args &a) {
+  StreamCfg c;
+  c.la = a.la;
+  if (!a.rate_given)
+    c.la.rate_sel = 4;
+  c.depth = c.la.rate_sel <= 2 ? 256 : 64;
+  Reg &r = s.reg();
+  std::signal(SIGINT, [](int) { g_stop = true; });
+  const auto run = [&](clk::time_point end) {
+    return Stream8822b(s, c).run([&](const uint8_t *, const BankInfo &) { return !g_stop && clk::now() < end; },
+                                 nullptr);
+  };
+  const auto t_end = clk::now() + std::chrono::duration_cast<clk::duration>(std::chrono::duration<double>(a.seconds));
+  for (int stall = 1; !g_stop && clk::now() < t_end;) {
+    const StreamStats ss = run(t_end);
+    if (ss.error.empty())
+      break;
+    if (ss.banks == 0) {
+      std::printf("{\"ev\":\"start_fail\",\"error\":\"%s\"}\n", ss.error.c_str());
+      return 1;
+    }
+    const double t_mono = std::chrono::duration<double>(clk::now().time_since_epoch()).count();
+    const uint32_t r284 = r.r32(0x0284), r288 = r.r32(0x0288), r294 = r.r32(0x0294);
+    const StreamStats ctl = run(clk::now() + std::chrono::seconds(1));
+    std::printf("{\"ev\":\"stall\",\"t_mono\":%.6f,\"n\":%d,\"at_bank\":%llu,\"error\":\"%s\",\"r284\":\"%08x\","
+                "\"r288\":\"%08x\",\"r294\":\"%08x\",\"restart_banks\":%llu}\n",
+                t_mono, stall++, static_cast<unsigned long long>(ss.banks), ss.error.c_str(), r284, r288, r294,
+                static_cast<unsigned long long>(ctl.banks));
+    std::fflush(stdout);
+    if (!ctl.banks)
+      return 1; // not recovered: only a re-open clears it
+  }
+  return 0;
+}
+
 int cmd_stream(Session &s, const Args &a) {
   StreamCfg c;
   c.la = a.la;
@@ -1068,7 +1112,7 @@ int main(int argc, char **argv) {
   }
   auto logger = std::make_shared<Logger>();
   Session s(logger);
-  if (a.cmd == "stream")
+  if (a.cmd == "stream" || a.cmd == "stallfix")
     a.open.thermal_track = false; // no host register traffic while streaming
   try {
     s.open(a.open);
@@ -1095,6 +1139,8 @@ int main(int argc, char **argv) {
   try {
     if (a.cmd == "stream")
       return cmd_stream(s, a);
+    if (a.cmd == "stallfix")
+      return cmd_stallfix(s, a);
     if (a.cmd == "dbgscan")
       return cmd_dbgscan(s, a);
     if (a.cmd == "tapscan")

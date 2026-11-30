@@ -453,9 +453,10 @@ void Receiver::worker() {
     if (next != RxState::Starting)
       break;
     // MEASURED (now-studio's 5 GHz sweep, 8812BU at 40 MS/s, 2026-11-22): now and then the RX DMA
-    // locks mid-stream. The CPU program still arms and the LA runs, but no packet reaches bulk-IN, and
-    // no restart (CPU reload + LA configure) brings it back; a full bring-up does. So the 2nd and 4th
-    // consecutive fault re-open the adapter in place (not with a granted fd: it cannot be re-opened).
+    // locks mid-stream. The CPU program still arms and the LA runs, but no packet reaches bulk-IN; a CPU
+    // reload + LA configure alone never brought it back. The stream's start retry cycles RXDMA_EN, which
+    // does (0 re-opens in 5 min at 40 MS/s, 13 stalls); a full bring-up stays the fallback: the 2nd and
+    // 4th consecutive fault re-open the adapter in place (not with a granted fd: it cannot be re-opened).
     if ((consecutive_faults == 2 || consecutive_faults == 4) && _oo.sys_fd < 0) {
       std::fprintf(stderr, "receiver: %d stream faults in a row, re-opening the adapter (%s)\n",
                    consecutive_faults, ss.error.c_str());

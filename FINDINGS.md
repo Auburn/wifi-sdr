@@ -429,6 +429,37 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
   connector is path A is unknown (soldered antennas). `evidence/dual-path-tap-dma4.txt`,
   `tools/bu_twopath.py`, `tools/bu_ab_delay.py`.
 
+### The RX-DMA stall and its recovery (8822B, USB 3, 2026-11-30)
+- **What it is:** mid-stream the chip stops shipping C2H packets part-way through a bank. usbmon (bus
+  6, 63 s at 5 MS/s, ending in a stall): 191 731 bulk-IN completions, all status 0; after the last one
+  31 transfers stay posted and nothing completes for the 200 ms timeout; no error status, no xHCI
+  message, and the very next EP0 control transfers complete in ~0.1 ms. So the link and the host are
+  fine: the chip's bulk-IN source went quiet. At the stall 0x294 held an odd request (01012008,
+  0101e028, 02012008, 00016068) and twice 0x288 had BIT_C2H_PKT_OVF.
+- **Rate:** per time, not per transfer: ~1 per 25-90 s at 5, 20 or 40 MS/s on USB 3 (xHCI 67:00.3);
+  none seen on USB 2 (2.5/5 MS/s, ~150 s).
+- **It depends on the port.** Same unit and cable, moved from bus 6 (xHCI 67:00.3, 1022:15c0) to bus 8
+  (67:00.4, 1022:15c1), both a single SuperSpeed port at 5 Gb/s with the same LPM setting: `stallfix`
+  at 40 MS/s found 9 stalls in 240 s on bus 6 and 0 in 240 s on bus 8; the Receiver at 40 MS/s, 5 min,
+  0 restarts and 39.99 MS/s on bus 8 both with the fix and without it.
+- **The host sees nothing.** xHCI trace on bus 6 over those 9 stalls (port status, link state writes,
+  every transfer event that is not Success or Short Packet): no port or link-state change and no
+  error completion before any stall; the only non-success events are the "Stopped" completions of the
+  host's own cancel after the 200 ms timeout. A U0 link retry or a PHY error recovered inside the link
+  is not reported to the host, so a link-quality trigger is not ruled out; a port-dependent rate with
+  a clean host side points that way.
+- **Recovery:** a CPU reload + LA configure never brings it back. Cycling RXDMA_EN (REG_CR 0x0100 bit 3)
+  with the CPU halted does (`wsdr_probe stallfix --fix`, 75a952d): 6 of 6 (all register resets together 2/2, CR bits
+  1+3 2/2, bit 3 alone 2/2); bit 1 (HCI_RXDMA_EN) alone 0/1, clearing 0x294 alone 0/1.
+- **In the streamer:** a start retry (no first packet) cycles RXDMA_EN. Not every start: cycled on
+  every start, 23-30 of 200 sweep starts needed a retry, against 0 of 200 without (and the next
+  process's run after it 29 and 125 of 200).
+- **Measured (Receiver, 40 MS/s, 5 min each):** before, 11 stalls, 22 restarts, 11 re-opens (~2.3 s
+  each), 36.53 MS/s average; after, 13 stalls, 13 restarts, 0 re-opens, 39.39 MS/s. The Receiver's
+  re-open at the 2nd/4th fault stays as the fallback. Open: what wedges the RX DMA in the first place
+  (on bus 6 only, so far); a stalling port is worth a try on another cable or with a USB 3 hub, whose
+  port error counters (GET_PORT_ERR_COUNT) a root port does not have.
+
 ### Gain changes while streaming (8822B, 2026-11-20)
 One unit (T4U v3, 2357:0115), USB 3, CCA off, ch 130 / 40 MHz. Levels are the noise floor (VTX off).
 - **Register writes misbehave while the streamer runs.** A write completes without error, but about
