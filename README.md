@@ -44,18 +44,23 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
 - **Gapped** means each 8192-sample bank is a complete capture, with ~1.5 ms gaps between banks. FFT
   within a bank for wide-span spectrum and waterfall views. Do not use it for continuous recording.
 - **Bandwidth:** ~18.4 MHz (−3 dB) at 20 MHz channel width. At 40 MS/s the radio switches to 40 MHz
-  width (on the 8822B, also the vendor BW40 RX DFIR), so the full ±20 MHz is real. On the 8822B, 80 MS/s
+  width (on the 8822B, also the vendor BW40 RX DFIR), so the full ±20 MHz is real. The 8822B at 20 MS/s
+  also tunes a 40 MHz channel but keeps the BW20 DFIR (±10 MHz): at 20 MHz width its OFDM CCA/AGC froze
+  the capture in 120-sample runs (~7000/s with a strong analog FPV signal). At the ends of 5 GHz (where
+  a 40 MHz centre would leave the frequency at fs/2) it stays at 20 MHz. On the 8822B, 80 MS/s
   (~77 MHz) exceeds the ~391 MB/s C2H ceiling, so it runs gapped only (below).
 - **Gain:** fixed-gain mode with OFDM carrier sense off and IGI pinned gives ~0.95 dB per step over
   ~45 dB on the 8822B and ~1.0 dB per step on the 8822C. Alternatively, the chip's own AGC can run.
-  On the 8822B a gain change takes effect while the stream runs (about 6 banks, no restart); on the
-  8822C it restarts the stream (~150 ms).
+  On the 8822B a gain change takes effect while the stream runs (about 6 banks, no restart; each bank
+  says the gain it was captured at, `BankMeta::gain_db`, or -1 while a change is part-way through it);
+  on the 8822C it restarts the stream (~150 ms).
 - **Tuning:** 2.4 GHz ch 1–14 and 5 GHz ch 16–233 on the 5 MHz synthesizer grid, including the ch 65–99
   gap between the UNII-2 groups (see FINDINGS). The residual (≤ 2.5 MHz) is shifted out digitally.
 - **Two paths on both adapters:** paths A and B come from the same LA word (the 8812BU streams LA
   dma_type 4 for that, at no extra USB cost). B leads A by ~146 ns on the 8812BU and ~370–400 ns on
   the 8812CU, which the stream does not compensate. On the 8812BU the paths are coherent at 40 MS/s,
-  at 20 MS/s at 20 MHz width, and gapped at 40 and 80 MS/s; its lower rates select samples without a
+  at 20 MS/s at 20 MHz width (the 40 MHz width it now uses there: not measured yet), and gapped at 40
+  and 80 MS/s; its lower rates select samples without a
   filter, so there A and B are two separate receivers.
 - **80 MS/s on the 8812BU, gapped:** ~77 MHz (−6 dB) per bank at 80 MHz width. About a third of the
   time is captured over USB 3 (each 102.4 µs bank, then ~0.2 ms to ship it and re-arm), 6 % over USB 2
