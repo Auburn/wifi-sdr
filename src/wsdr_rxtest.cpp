@@ -4,7 +4,8 @@
 //               [--sweep 5190e6:5830e6:40e6 --dwell-ms 280]   (--sweep replaces --retune)
 //               [--gain DB] [--gain-hop DB:MS]
 //   --gain-hop alternates the gain between --gain and DB every MS and prints, per stretch, the quietest
-//   bank's rms (path A, every 8th sample): on an 8812BU the level must follow with "restarts" at 0.
+//   bank's rms (path A, every 8th sample): on an 8812BU the level must follow with "restarts" at 0. At the
+//   end, per gain BankMeta::gain_db named (and -1: changing), the banks' rms on each path: min/median/p99/max.
 //   --gapped allows rates the link cannot stream (RxSettings::allow_gapped), e.g. --rate 0 (80 MS/s).
 // Opens the adapter, streams, optionally retunes half-way, and prints status JSON once a second plus a
 // summary: banks, restarts, settings generations seen, sink time per bank (must stay tiny: it runs on
@@ -19,9 +20,11 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "receiver.h"
 #include "stream88xx.h"
+#include "stream_cu.h"
 
 using namespace wsdr;
 using clk = std::chrono::steady_clock;
@@ -92,6 +95,12 @@ int main(int argc, char **argv) {
   std::atomic<uint64_t> banks{0}, gens{0}, sink_ns{0}, sink_max_ns{0};
   std::atomic<uint32_t> last_gen{0};
   std::atomic<uint64_t> quiet{UINT64_MAX}; // smallest bank energy since the last gain change
+  // --gain-hop: every bank's rms per path, by the gain BankMeta says it has (sink thread only until stop())
+  struct Lvl {
+    double gain, a, b;
+  };
+  std::vector<Lvl> lvls;
+  lvls.reserve(1 << 20);
   static uint8_t copy[65536];
   rx.start([&](const uint8_t *bank, size_t n, const BankMeta &m) {
     const auto t = clk::now();
@@ -105,6 +114,15 @@ int main(int argc, char **argv) {
       }
       if (e < quiet)
         quiet = e;
+      uint64_t eb = 0;
+      for (size_t i = 0; i < n; i += 64) {
+        uint64_t w;
+        std::memcpy(&w, bank + i, 8);
+        const int bi = path_b_i(w, m.cu), bq = path_b_q(w, m.cu);
+        eb += static_cast<uint64_t>(bi * bi + bq * bq);
+      }
+      if (lvls.size() < lvls.capacity())
+        lvls.push_back({m.gain_db, std::sqrt(e / 1024.0), std::sqrt(eb / 1024.0)});
     }
     if (m.gen != last_gen.exchange(m.gen))
       gens++;
@@ -182,6 +200,19 @@ int main(int argc, char **argv) {
   const double el = std::chrono::duration<double>(clk::now() - t0).count();
   rx.stop();
   const RxStatus st = rx.status();
+  if (hop_ms) { // the banks of each gain must sit at its level on both paths; -1: a change was under way
+    for (const double g : {set.gain_db, hop_db, -1.0}) {
+      std::vector<double> a, b;
+      for (const Lvl &l : lvls)
+        if (l.gain >= 0 ? std::abs(l.gain - g) < 1.5 : g < 0)
+          a.push_back(l.a), b.push_back(l.b);
+      std::sort(a.begin(), a.end());
+      std::sort(b.begin(), b.end());
+      const auto pc = [](const std::vector<double> &v, double p) { return v.empty() ? 0 : v[(v.size() - 1) * p]; };
+      std::printf("{\"ev\":\"levels\",\"gain\":%.1f,\"banks\":%zu,\"a\":[%.1f,%.1f,%.1f,%.1f],\"b\":[%.1f,%.1f,%.1f,%.1f]}\n",
+                  g, a.size(), pc(a, 0), pc(a, .5), pc(a, .99), pc(a, 1), pc(b, 0), pc(b, .5), pc(b, .99), pc(b, 1));
+    }
+  }
   std::printf("{\"ev\":\"rxtest\",\"banks\":%llu,\"msps\":%.2f,\"gens\":%llu,\"restarts\":%llu,\"sink_mean_us\":%.2f,"
               "\"sink_max_us\":%.1f,\"state\":\"%s\",\"error\":\"%s\"}\n",
               static_cast<unsigned long long>(banks.load()), banks * 8192.0 / el / 1e6,

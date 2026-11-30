@@ -46,6 +46,8 @@ struct BankInfo {
   double end_us = 0;       // end - due time; must stay below period - guard
   bool stale = false;      // live: a stale descriptor survived (bank not rewritten by the ADC)
   bool pattern_bad = false; // synthetic: payload differs from the fill pattern
+  int igi = -1;            // fixed gain the bank was captured at, both paths (-1: chip AGC, or a live
+                           // gain change may be part-way through the bank)
 };
 
 struct StreamStats {
@@ -54,6 +56,7 @@ struct StreamStats {
   unsigned stale = 0;
   unsigned pattern_bad = 0;
   unsigned start_retries = 0; // starts repeated because the first packet never came (issue #2)
+  unsigned live_retries = 0; // live gain: read-backs that did not hold (each repeats from the table read)
   unsigned depth = 0;      // bulk-IN transfers posted: below StreamCfg::depth when usbfs memory ran short
   double late_max_us = 0, ship_max_us = 0, end_max_us = 0;
   double wall_s = 0;

@@ -84,6 +84,9 @@ struct BankMeta {
                          // between them): FFT within a bank only, no continuous recording
   int step = -1;         // sweep step of this run (index into the centres; -1: not sweeping)
   uint32_t pass = 0;     // sweep pass (counts up each time the sweep wraps to step 0)
+  double gain_db = -1;   // fixed gain this bank was captured at, as the chip has it (gain_step steps); < 0:
+                         // chip AGC, or a gain change was under way (the 8812BU applies a gain change while
+                         // it streams: see Receiver::set)
 };
 
 using BankSink = std::function<void(const uint8_t *bank, size_t bytes, const BankMeta &)>;
@@ -126,8 +129,9 @@ public:
   void stop();               // joins the worker
   // Takes effect between stream runs. A change that leaves the hardware as it is (e.g. a frequency
   // inside the same 5 MHz synthesizer step) is recorded without restarting the stream. So is a change
-  // of gain_db alone on an 8812BU that streams continuously at fixed gain: the stream applies it while
-  // it runs, about 6 banks later (1.2 ms at 40 MS/s), and gen / cfg stay as they are.
+  // of gain_db alone on an 8812BU that streams continuously at fixed gain, not sweeping: the stream
+  // applies it while it runs, about 6 banks later (1.2 ms at 40 MS/s), and gen / cfg stay as they are
+  // (BankMeta::igi tells which banks have it).
   void set(const RxSettings &s);
   RxSettings settings() const;
   RxStatus status() const;
@@ -143,7 +147,13 @@ public:
   // Pure helpers (also used by tests and UIs).
   static double rate_of(int rate_sel) { return 80e6 / (1 << rate_sel); }
   static int width_of(const RxSettings &s, bool cu) {
-    return s.rate_sel == 0 && !cu ? 80 : (s.rate_sel == 1 || (s.rate_sel == 2 && !cu)) && s.wide ? 40 : 20;
+    if (s.rate_sel == 0 && !cu)
+      return 80;
+    if (!s.wide || s.rate_sel > 2)
+      return 20;
+    // 8812BU at 20 MS/s: 40 MHz too, but not at the ends of 5 GHz, where the 40 MHz centres stop 10 MHz
+    // short (18/231 against 16/233) and would leave the frequency at or past fs/2
+    return s.rate_sel == 1 || (!cu && channel_for(s.freq, 40) == channel_for(s.freq, 20)) ? 40 : 20;
   }
   int lowest_rate_sel(const RxSettings &s) const {
     return s.allow_gapped ? std::min(_caps.min_rate_sel, _caps.gapped_min_rate_sel) : _caps.min_rate_sel;
@@ -167,6 +177,7 @@ private:
 
   OpenOpts _oo; // as opened (bus/port of the device that came up), for reopen()
   // The stream run for these settings follows _live_igi (StreamCfg::live_igi).
+  // Not in a sweep (the caller checks): a step's banks keep one gain, as a set() restarts the step.
   bool live_gain(const RxSettings &x) const { return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel; }
 
   Logger_t _log;

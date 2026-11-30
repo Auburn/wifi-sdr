@@ -96,47 +96,85 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
   bool seen[2] = {false, false};
   const auto t0 = clk::now();
   // Live gain. While the streamer runs the chip executes most register writes with the data of the last
-  // control-IN transfer instead of the data sent (MEASURED: a blind write landed about 1 time in 5), so
-  // each IGI register takes three transfers: read the wanted byte from the table, write it (it lands as
-  // that byte either way), read it back. One transfer per bank: five in one bank made a bank miss its
-  // deadline (MEASURED, 1 change in 27).
+  // control-IN transfer instead of the data sent (MEASURED: a blind write landed about 1 time in 5), so a
+  // write is preceded by a read of the wanted byte from the table (it lands as that byte either way) and
+  // followed by a read-back. One transfer per bank: five in one bank made a bank miss its deadline
+  // (MEASURED, 1 change in 27). With both paths' bytes alike (bit 7 kept per register) one table read
+  // serves both writes, as a control-OUT leaves the last IN data alone, so path B follows path A one
+  // bank later instead of three.
   struct {
     uint16_t reg;
     uint8_t keep; // bit 7 of the byte, not IGI
   } igi_reg[2] = {{0x0C50, 0}, {0x0E50, 0}};
+  enum class Op : uint8_t { Tab, Write, Check };
+  struct Step {
+    Op op;
+    uint8_t reg; // igi_reg index
+  };
+  static constexpr Step kBoth[] = {{Op::Tab, 0}, {Op::Write, 0}, {Op::Write, 1}, {Op::Check, 0}, {Op::Check, 1}};
+  static constexpr Step kEach[] = {{Op::Tab, 0}, {Op::Write, 0}, {Op::Check, 0},
+                                   {Op::Tab, 1}, {Op::Write, 1}, {Op::Check, 1}};
   const bool live = _c.live_igi && _c.la.igi >= 0 && !_c.gapped && !_c.synthetic;
+  const Step *prog = kBoth;
+  int prog_n = 5;
   int live_ph = -1, live_want = 0, live_applied = 0, live_fails = 0;
-  const auto live_gain = [&] {
+  // Which banks have the new gain. A write lands while the chip captures a bank past the one just
+  // delivered: the next, or later by the banks already shipped and waiting in the ring (5 transfers
+  // each), plus one shipping and one capturing. Banks from the first write up to that bound may be
+  // mixed (BankInfo::igi -1).
+  constexpr uint64_t kNone = UINT64_MAX;
+  int bank_igi = 0;                            // IGI of the banks before mixed_from
+  uint64_t mixed_from = kNone, clean_from = 0; // clean_from: valid once the change is done
+  uint64_t write_bound = 0;                    // clean_from as of the latest write
+  bool change_done = false;
+  const auto live_gain = [&](uint64_t seq) {
     if (live_ph < 0) {
       const int w = _c.live_igi->load(std::memory_order_relaxed) & 0x7F;
       if (w == live_applied)
         return;
       live_want = w;
       live_ph = live_fails = 0;
+      change_done = false;
     }
-    const auto &g = igi_reg[live_ph / 3];
+    const Step &op = prog[live_ph];
+    const auto &g = igi_reg[op.reg];
     const uint8_t v = static_cast<uint8_t>(live_want | g.keep);
-    switch (live_ph % 3) {
-    case 0:
+    switch (op.op) {
+    case Op::Tab:
       r.r8(static_cast<uint16_t>(kIgiTabReg + v));
       live_ph++;
       break;
-    case 1:
+    case Op::Write:
       r.w8(g.reg, v);
+      if (mixed_from == kNone)
+        mixed_from = seq + 1;
+      write_bound = seq + rd.ready() / 5 + 3;
       live_ph++;
       break;
-    default:
+    case Op::Check:
       if (r.r8(g.reg) == v) {
-        if (++live_ph == 6) {
+        if (++live_ph == prog_n) {
           live_applied = live_want;
           live_ph = -1;
+          change_done = true;
+          clean_from = write_bound;
         }
-      } else if (++live_fails > 16) {
-        throw std::runtime_error("live gain: the IGI write does not hold"); // a restart sets it (la.igi)
-      } else {
-        live_ph -= 2;
+        break;
       }
+      st.live_retries++;
+      if (++live_fails > 16)
+        throw std::runtime_error("live gain: the IGI write does not hold"); // a restart sets it (la.igi)
+      while (prog[live_ph].op != Op::Tab) // again from this register's table read
+        live_ph--;
     }
+  };
+  // The gain of a bank just delivered, before live_gain() acts on it.
+  const auto bank_gain = [&](uint64_t seq) {
+    if (mixed_from != kNone && change_done && seq >= clean_from) {
+      bank_igi = live_applied;
+      mixed_from = kNone;
+    }
+    return mixed_from != kNone && seq >= mixed_from ? -1 : bank_igi;
   };
   // The whole start sequence; repeatable (load() halts and platform-resets the CPU first).
   const auto start = [&] {
@@ -145,8 +183,13 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
     la.configure(_c.la);
     for (auto &g : igi_reg)
       g.keep = r.r8(g.reg) & 0x80;
+    const bool alike = igi_reg[0].keep == igi_reg[1].keep;
+    prog = alike ? kBoth : kEach;
+    prog_n = alike ? 5 : 6;
     live_ph = -1;
-    live_applied = _c.la.igi;
+    live_applied = bank_igi = _c.la.igi;
+    mixed_from = kNone;
+    change_done = false;
     if (_c.synthetic) {
       std::vector<uint8_t> pat(kBankBytes);
       for (int b = 0; b < 2; b++) {
@@ -306,8 +349,9 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
       st.late_max_us = std::max(st.late_max_us, bi.late_us);
       st.ship_max_us = std::max(st.ship_max_us, bi.ship_us);
       st.end_max_us = std::max(st.end_max_us, bi.end_us);
+      bi.igi = bank_gain(seq);
       if (live)
-        live_gain();
+        live_gain(seq);
       if (!on_bank(bank.data(), bi))
         break;
     }

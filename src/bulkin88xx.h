@@ -61,6 +61,18 @@ public:
     }
   }
   size_t depth() const { return _slots.size(); } // transfers posted by start()
+  // Transfers completed and waiting at the head (polls libusb once, without waiting).
+  size_t ready() {
+    timeval tv{0, 0};
+    libusb_handle_events_timeout_completed(_ctx, &tv, nullptr);
+    size_t n = 0;
+    for (const size_t i : _fifo) {
+      if (_slots[i].busy)
+        break;
+      n++;
+    }
+    return n;
+  }
   // Next completed transfer (head of the queue); false on timeout.
   struct Done {
     const uint8_t *data;
