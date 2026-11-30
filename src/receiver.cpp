@@ -205,7 +205,8 @@ void Receiver::set(const RxSettings &s) {
       const int w = width_of(x, _caps.cu);
       // (a gain the running stream follows by itself is no hardware change)
       return std::make_tuple(channel_for(x.freq, w), w, x.rate_sel, x.agc,
-                             x.agc || live_gain(x) ? 0 : igi_for(x.gain_db, _caps.cu));
+                             x.agc || live_gain(x) ? 0 : igi_for(x.gain_db, _caps.cu),
+                             x.depth);
     };
     const bool same_hw = hw(n) == hw(_set);
     _set = n;
@@ -344,7 +345,7 @@ void Receiver::worker() {
     StreamCfg c;
     c.la.rate_sel = cur.rate_sel;
     // >= 20 MS/s needs ~13 ms of posted URBs; the 8812CU wants ~100 ms (FINDINGS §4)
-    c.depth = _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
+    c.depth = cur.depth > 0 ? std::min(cur.depth, 4096) : _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
     c.la.igi = cur.agc ? -1 : igi_for(cur.gain_db, _caps.cu);
     c.la.no_cca = !cur.agc;
     // 0 leaves devourer's DFIR (8822B: BW20 set; 8822C: per width). The wide sets only where the rate carries
