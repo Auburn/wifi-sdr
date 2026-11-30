@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -158,6 +159,24 @@ public:
   int lowest_rate_sel(const RxSettings &s) const {
     return s.allow_gapped ? std::min(_caps.min_rate_sel, _caps.gapped_min_rate_sel) : _caps.min_rate_sel;
   }
+  // The settings as the hardware takes them (open() and set() apply this; check reach on the result).
+  RxSettings normalized(RxSettings s) const {
+    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), 5);
+    s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
+    return s;
+  }
+  // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz.
+  static double centre_for(const RxSettings &s, bool cu) { return centre_of(channel_for(s.freq, width_of(s, cu))); }
+  // freq lies inside the captured band, centre_for +- fs/2 (outside: another frequency's signal, shifted).
+  static bool in_reach(const RxSettings &s, bool cu) {
+    return std::abs(s.freq - centre_for(s, cu)) <= rate_of(s.rate_sel) / 2 + 1;
+  }
+  // The band is the whole channel width (8812BU: the vendor BW40/80 RX DFIR) only where the rate carries
+  // it; a 40 MHz channel at 20 MS/s keeps the BW20 DFIR (+-10 MHz) so nothing aliases into the band.
+  static bool full_width(const RxSettings &s, bool cu) {
+    const int w = width_of(s, cu);
+    return w >= 40 && rate_of(s.rate_sel) >= w * 1e6;
+  }
   // The hardware centre channel (the RF's channel; 5 MHz grid) for a requested centre at a width, and
   // the primary 20 MHz channel + devourer ChannelOffset that put the centre there.
   struct Primary {
@@ -181,12 +200,6 @@ private:
   // Not in a sweep: a step's banks keep one gain, as a set() restarts the step.
   bool live_gain(const RxSettings &x, bool sweeping) const {
     return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
-  }
-  // The settings as the hardware takes them (open() and set()).
-  RxSettings normalized(RxSettings s) const {
-    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), 5);
-    s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
-    return s;
   }
 
   Logger_t _log;
