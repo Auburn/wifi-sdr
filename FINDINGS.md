@@ -476,8 +476,13 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
   39.4 (an open on 13: 46.0). Bank power includes the DC offset, which hid the RF18 half: with the
   switch fixed, the PSD floor still sat ~5 dB under a native 5G open until RF18 carried its band bits
   (`wsdr_probe bbdump`: 0x10c74 / 0x30c74 on paths A / B against 0x30d74).
-- Left: the IQK/LCK state is the bring-up band's (BB 0x1b20-0x1bf8, 0xc90/0xe90, RF 0x58 differ from
-  a native open) and showed nothing in these floors, which is not a calibration measurement.
+- Left: the IQK is the bring-up band's (BB 0x1b20-0x1bf8, 0xc90/0xe90, RF 0x58 differ from a native
+  open). It showed nothing in these floors but does in the demodulator (devourer
+  `tests/band_change_rxcheck.cpp`): on ch 36 after a ch-1 bring-up a strong AP's beacon EVM reads
+  -54.9..-56.0 (raw phy-status byte) against -58.2..-58.6 native, SNR A median 52 against 60;
+  same-band retunes cost nothing. Re-running IQK on the band change recovers it (~44 ms) but left
+  RX deaf in 4 of 7 changes into 2.4 GHz, so devourer does not. For work that needs the best EVM,
+  open in the band it runs in. LCK: the CFO matched a native open's in every case.
   Seen first in wsdr-studio as a ~10 MHz hump around the centre and a floor 12 dB high on 5 GHz after
   a session started on 2.4 GHz.
 
