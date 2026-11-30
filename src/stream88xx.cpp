@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <stdexcept>
 
 #include "bulkin88xx.h"
@@ -115,18 +116,14 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
   static constexpr Step kEach[] = {{Op::Tab, 0}, {Op::Write, 0}, {Op::Check, 0},
                                    {Op::Tab, 1}, {Op::Write, 1}, {Op::Check, 1}};
   const bool live = _c.live_igi && _c.la.igi >= 0 && !_c.gapped && !_c.synthetic;
-  const Step *prog = kBoth;
-  int prog_n = 5;
+  std::span<const Step> prog = kBoth;
   int live_ph = -1, live_want = 0, live_applied = 0, live_fails = 0;
   // Which banks have the new gain. A write lands while the chip captures a bank past the one just
   // delivered: the next, or later by the banks already shipped and waiting in the ring (5 transfers
-  // each), plus one shipping and one capturing. Banks from the first write up to that bound may be
-  // mixed (BankInfo::igi -1).
-  constexpr uint64_t kNone = UINT64_MAX;
-  int bank_igi = 0;                            // IGI of the banks before mixed_from
-  uint64_t mixed_from = kNone, clean_from = 0; // clean_from: valid once the change is done
-  uint64_t write_bound = 0;                    // clean_from as of the latest write
-  bool change_done = false;
+  // each), plus one shipping and one capturing. Banks from the first write up to that bound for the
+  // last write may be mixed (BankInfo::igi -1).
+  bool mixed = false;
+  uint64_t write_bound = 0; // first bank captured after the latest write
   const auto live_gain = [&](uint64_t seq) {
     if (live_ph < 0) {
       const int w = _c.live_igi->load(std::memory_order_relaxed) & 0x7F;
@@ -134,7 +131,6 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
         return;
       live_want = w;
       live_ph = live_fails = 0;
-      change_done = false;
     }
     const Step &op = prog[live_ph];
     const auto &g = igi_reg[op.reg];
@@ -146,22 +142,18 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
       break;
     case Op::Write:
       r.w8(g.reg, v);
-      if (mixed_from == kNone)
-        mixed_from = seq + 1;
+      mixed = true;
       write_bound = seq + rd.ready() / 5 + 3;
       live_ph++;
       break;
     case Op::Check:
       if (r.r8(g.reg) == v) {
-        if (++live_ph == prog_n) {
+        if (++live_ph == static_cast<int>(prog.size())) {
           live_applied = live_want;
           live_ph = -1;
-          change_done = true;
-          clean_from = write_bound;
         }
         break;
       }
-      st.live_retries++;
       if (++live_fails > 16)
         throw std::runtime_error("live gain: the IGI write does not hold"); // a restart sets it (la.igi)
       while (prog[live_ph].op != Op::Tab) // again from this register's table read
@@ -170,11 +162,9 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
   };
   // The gain of a bank just delivered, before live_gain() acts on it.
   const auto bank_gain = [&](uint64_t seq) {
-    if (mixed_from != kNone && change_done && seq >= clean_from) {
-      bank_igi = live_applied;
-      mixed_from = kNone;
-    }
-    return mixed_from != kNone && seq >= mixed_from ? -1 : bank_igi;
+    if (mixed && live_ph < 0 && seq >= write_bound)
+      mixed = false;
+    return mixed ? -1 : live_applied;
   };
   // The whole start sequence; repeatable (load() halts and platform-resets the CPU first).
   const auto start = [&] {
@@ -183,13 +173,10 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
     la.configure(_c.la);
     for (auto &g : igi_reg)
       g.keep = r.r8(g.reg) & 0x80;
-    const bool alike = igi_reg[0].keep == igi_reg[1].keep;
-    prog = alike ? kBoth : kEach;
-    prog_n = alike ? 5 : 6;
+    prog = igi_reg[0].keep == igi_reg[1].keep ? std::span<const Step>(kBoth) : std::span<const Step>(kEach);
     live_ph = -1;
-    live_applied = bank_igi = _c.la.igi;
-    mixed_from = kNone;
-    change_done = false;
+    live_applied = _c.la.igi;
+    mixed = false;
     if (_c.synthetic) {
       std::vector<uint8_t> pat(kBankBytes);
       for (int b = 0; b < 2; b++) {

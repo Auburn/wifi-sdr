@@ -100,27 +100,23 @@ int main(int argc, char **argv) {
     double gain, a, b;
   };
   std::vector<Lvl> lvls;
-  lvls.reserve(1 << 20);
+  if (hop_ms)
+    lvls.reserve(static_cast<size_t>(seconds * Receiver::rate_of(set.rate_sel) / 8192) + 1024);
   static uint8_t copy[65536];
   rx.start([&](const uint8_t *bank, size_t n, const BankMeta &m) {
     const auto t = clk::now();
     std::memcpy(copy, bank, n); // what a real consumer does: copy, nothing else
     if (hop_ms) {
-      uint64_t e = 0;
-      for (size_t i = 0; i < n; i += 64) {
-        uint64_t w;
-        std::memcpy(&w, bank + i, 8);
-        e += static_cast<uint64_t>(la_i(w) * la_i(w) + la_q(w) * la_q(w));
-      }
-      if (e < quiet)
-        quiet = e;
-      uint64_t eb = 0;
+      uint64_t e = 0, eb = 0;
       for (size_t i = 0; i < n; i += 64) {
         uint64_t w;
         std::memcpy(&w, bank + i, 8);
         const int bi = path_b_i(w, m.cu), bq = path_b_q(w, m.cu);
+        e += static_cast<uint64_t>(la_i(w) * la_i(w) + la_q(w) * la_q(w));
         eb += static_cast<uint64_t>(bi * bi + bq * bq);
       }
+      if (e < quiet)
+        quiet = e;
       if (lvls.size() < lvls.capacity())
         lvls.push_back({m.gain_db, std::sqrt(e / 1024.0), std::sqrt(eb / 1024.0)});
     }
@@ -202,9 +198,10 @@ int main(int argc, char **argv) {
   const RxStatus st = rx.status();
   if (hop_ms) { // the banks of each gain must sit at its level on both paths; -1: a change was under way
     for (const double g : {set.gain_db, hop_db, -1.0}) {
+      const double q = g < 0 ? -1 : Receiver::gain_of(Receiver::igi_for(g, c.cu), c.cu); // as BankMeta has it
       std::vector<double> a, b;
       for (const Lvl &l : lvls)
-        if (l.gain >= 0 ? std::abs(l.gain - g) < 1.5 : g < 0)
+        if (l.gain == q)
           a.push_back(l.a), b.push_back(l.b);
       std::sort(a.begin(), a.end());
       std::sort(b.begin(), b.end());

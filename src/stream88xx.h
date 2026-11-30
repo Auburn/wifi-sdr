@@ -56,7 +56,6 @@ struct StreamStats {
   unsigned stale = 0;
   unsigned pattern_bad = 0;
   unsigned start_retries = 0; // starts repeated because the first packet never came (issue #2)
-  unsigned live_retries = 0; // live gain: read-backs that did not hold (each repeats from the table read)
   unsigned depth = 0;      // bulk-IN transfers posted: below StreamCfg::depth when usbfs memory ran short
   double late_max_us = 0, ship_max_us = 0, end_max_us = 0;
   double wall_s = 0;

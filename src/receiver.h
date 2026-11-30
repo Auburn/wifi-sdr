@@ -168,7 +168,8 @@ public:
   static double centre_of(int centre); // Hz
   static int igi_for(double db, bool cu);
   static double gain_step(bool cu) { return cu ? 1.0 : 0.95; }
-  static double gain_max(bool cu) { return (0x50 - 0x1C) * gain_step(cu); }
+  static double gain_of(int igi, bool cu) { return (0x50 - igi) * gain_step(cu); } // the gain an IGI gives
+  static double gain_max(bool cu) { return gain_of(0x1C, cu); }
 
 private:
   void worker();
@@ -177,8 +178,16 @@ private:
 
   OpenOpts _oo; // as opened (bus/port of the device that came up), for reopen()
   // The stream run for these settings follows _live_igi (StreamCfg::live_igi).
-  // Not in a sweep (the caller checks): a step's banks keep one gain, as a set() restarts the step.
-  bool live_gain(const RxSettings &x) const { return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel; }
+  // Not in a sweep: a step's banks keep one gain, as a set() restarts the step.
+  bool live_gain(const RxSettings &x, bool sweeping) const {
+    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
+  }
+  // The settings as the hardware takes them (open() and set()).
+  RxSettings normalized(RxSettings s) const {
+    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), 5);
+    s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
+    return s;
+  }
 
   Logger_t _log;
   std::unique_ptr<Session> _s;
