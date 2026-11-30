@@ -42,10 +42,18 @@ struct RxSettings {
   int rate_sel = 5;     // fs = 80 MHz >> rate_sel: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 MS/s; 0 = 80 MS/s
                         // (8812BU, gapped only: 80 MHz width + vendor BW80 RX DFIR, ~77 MHz at -6 dB)
   bool wide = true;     // at 40 MS/s: 40 MHz channel width (8812BU: + vendor BW40 RX DFIR; 8822C: devourer's
-                        // BW40 set opens its filter, flat to +-17 MHz, measured)
+                        // BW40 set opens its filter, flat to +-17 MHz, measured). 8812BU at 20 MS/s: also a
+                        // 40 MHz channel, with devourer's BW20 DFIR (+-10 MHz): at 20 MHz width the OFDM
+                        // CCA/AGC freezes the LA in 120-sample runs (~7000/s with a strong analog FPV signal;
+                        // 0 at 40 MHz width or with CCA off, measured)
   bool agc = false;     // true: chip AGC; false: fixed gain (OFDM CCA off, IGI pinned)
   double gain_db = 30;
   bool allow_gapped = false; // rate_sel below min_rate_sel streams gapped (see BankMeta::gapped)
+  int depth = 0;        // bulk-IN transfers kept queued (~16 kB each); 0: 256 at >= 20 MS/s and on the 8812CU,
+                        // else 64; at most 1024. More rides out longer stalls of the stream thread on a busy
+                        // host (a Quest 3S with every core loaded: 768, 31 ms at 40 MS/s, 12 MB). All adapters
+                        // share the kernel's usbfs limit (usbcore.usbfs_memory_mb, 16 MiB by default): past it
+                        // a run posts what fits (64 at least) and says so on stderr
 };
 
 struct RxCaps {
@@ -76,6 +84,9 @@ struct BankMeta {
                          // between them): FFT within a bank only, no continuous recording
   int step = -1;         // sweep step of this run (index into the centres; -1: not sweeping)
   uint32_t pass = 0;     // sweep pass (counts up each time the sweep wraps to step 0)
+  double gain_db = -1;   // fixed gain this bank was captured at, as the chip has it (gain_step steps); < 0:
+                         // chip AGC, or a gain change was under way (the 8812BU applies a gain change while
+                         // it streams: see Receiver::set)
 };
 
 using BankSink = std::function<void(const uint8_t *bank, size_t bytes, const BankMeta &)>;
@@ -117,7 +128,10 @@ public:
   void start(BankSink sink); // worker thread; no-op if running (after Lost/Error: a new worker)
   void stop();               // joins the worker
   // Takes effect between stream runs. A change that leaves the hardware as it is (e.g. a frequency
-  // inside the same 5 MHz synthesizer step) is recorded without restarting the stream.
+  // inside the same 5 MHz synthesizer step) is recorded without restarting the stream. So is a change
+  // of gain_db alone on an 8812BU that streams continuously at fixed gain, not sweeping: the stream
+  // applies it while it runs, about 6 banks later (1.2 ms at 40 MS/s), and gen / cfg stay as they are
+  // (BankMeta::igi tells which banks have it).
   void set(const RxSettings &s);
   RxSettings settings() const;
   RxStatus status() const;
@@ -133,7 +147,13 @@ public:
   // Pure helpers (also used by tests and UIs).
   static double rate_of(int rate_sel) { return 80e6 / (1 << rate_sel); }
   static int width_of(const RxSettings &s, bool cu) {
-    return s.rate_sel == 0 && !cu ? 80 : s.rate_sel == 1 && s.wide ? 40 : 20;
+    if (s.rate_sel == 0 && !cu)
+      return 80;
+    if (!s.wide || s.rate_sel > 2)
+      return 20;
+    // 8812BU at 20 MS/s: 40 MHz too, but not at the ends of 5 GHz, where the 40 MHz centres stop 10 MHz
+    // short (18/231 against 16/233) and would leave the frequency at or past fs/2
+    return s.rate_sel == 1 || (!cu && channel_for(s.freq, 40) == channel_for(s.freq, 20)) ? 40 : 20;
   }
   int lowest_rate_sel(const RxSettings &s) const {
     return s.allow_gapped ? std::min(_caps.min_rate_sel, _caps.gapped_min_rate_sel) : _caps.min_rate_sel;
@@ -148,7 +168,8 @@ public:
   static double centre_of(int centre); // Hz
   static int igi_for(double db, bool cu);
   static double gain_step(bool cu) { return cu ? 1.0 : 0.95; }
-  static double gain_max(bool cu) { return (0x50 - 0x1C) * gain_step(cu); }
+  static double gain_of(int igi, bool cu) { return (0x50 - igi) * gain_step(cu); } // the gain an IGI gives
+  static double gain_max(bool cu) { return gain_of(0x1C, cu); }
 
 private:
   void worker();
@@ -156,6 +177,17 @@ private:
   void reopen(); // worker thread only: a full re-open of the same adapter at the current channel
 
   OpenOpts _oo; // as opened (bus/port of the device that came up), for reopen()
+  // The stream run for these settings follows _live_igi (StreamCfg::live_igi).
+  // Not in a sweep: a step's banks keep one gain, as a set() restarts the step.
+  bool live_gain(const RxSettings &x, bool sweeping) const {
+    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
+  }
+  // The settings as the hardware takes them (open() and set()).
+  RxSettings normalized(RxSettings s) const {
+    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), 5);
+    s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
+    return s;
+  }
 
   Logger_t _log;
   std::unique_ptr<Session> _s;
@@ -172,6 +204,7 @@ private:
   uint32_t _sweep_pass = 0, _sweep_id = 0; // _sweep_id: bumped by every sweep() call
   BankSink _sink;
   std::atomic<bool> _active{false}, _restart{false}, _open{false};
+  std::atomic<int> _live_igi{0}; // IGI of _set.gain_db, for the running stream
   std::thread _worker;
 };
 

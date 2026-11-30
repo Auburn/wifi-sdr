@@ -123,6 +123,7 @@ StreamStats Stream8822c::run(const std::function<bool(const uint8_t *, const Ban
     cpu.dmem_write(kRecOff, rec, sizeof rec);
 
     rd.start();
+    st.depth = static_cast<unsigned>(rd.depth());
     rd.drain(30);
     cpu.start();
 
@@ -134,6 +135,7 @@ StreamStats Stream8822c::run(const std::function<bool(const uint8_t *, const Ban
       int part = 0;
       BankInfo bi;
       bi.seq = seq;
+      bi.igi = _c.la.igi;
       bi.bank = b;
       while (part <= kChunks) {
         InOrderReader::Done d;

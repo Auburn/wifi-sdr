@@ -33,6 +33,9 @@ struct StreamCfg {
   int guard_us = 20;       // ship a bank this long after the ADC is due to finish it (< 0: test only)
   bool gapped = false;     // capture one bank, stop, ship, re-arm (banks not contiguous)
   unsigned pkt_timeout_ms = 200;
+  // 8822B, continuous, la.igi >= 0: the stream follows this IGI while it runs, no restart (FINDINGS
+  // "Gain changes while streaming"). Stream8822c ignores it.
+  const std::atomic<int> *live_igi = nullptr;
 };
 
 struct BankInfo {
@@ -43,6 +46,8 @@ struct BankInfo {
   double end_us = 0;       // end - due time; must stay below period - guard
   bool stale = false;      // live: a stale descriptor survived (bank not rewritten by the ADC)
   bool pattern_bad = false; // synthetic: payload differs from the fill pattern
+  int igi = -1;            // fixed gain the bank was captured at, both paths (-1: chip AGC, or a live
+                           // gain change may be part-way through the bank)
 };
 
 struct StreamStats {
@@ -51,6 +56,7 @@ struct StreamStats {
   unsigned stale = 0;
   unsigned pattern_bad = 0;
   unsigned start_retries = 0; // starts repeated because the first packet never came (issue #2)
+  unsigned depth = 0;      // bulk-IN transfers posted: below StreamCfg::depth when usbfs memory ran short
   double late_max_us = 0, ship_max_us = 0, end_max_us = 0;
   double wall_s = 0;
   std::string error;       // empty unless the stream stopped on a fault

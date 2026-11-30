@@ -149,7 +149,8 @@ void Receiver::open(uint16_t pid, const RxSettings &initial, int bus, const std:
   _sweep.clear();
   _sweep_step = 0;
   _sweep_pass = 0;
-  _set.rate_sel = std::max(_set.rate_sel, lowest_rate_sel(_set));
+  _set = normalized(_set);
+  _live_igi = igi_for(_set.gain_db, cu);
   _st.state = RxState::Closed;
   _st.channel = _hw_channel;
   _st.width = _hw_width;
@@ -197,15 +198,17 @@ void Receiver::stop() {
 void Receiver::set(const RxSettings &s) {
   {
     std::lock_guard<std::mutex> l(_m);
-    RxSettings n = s;
-    n.rate_sel = std::clamp(n.rate_sel, lowest_rate_sel(n), 5);
-    n.gain_db = std::clamp(n.gain_db, 0.0, _caps.gain_max);
+    const RxSettings n = normalized(s);
     const auto hw = [&](const RxSettings &x) {
       const int w = width_of(x, _caps.cu);
-      return std::make_tuple(channel_for(x.freq, w), w, x.rate_sel, x.agc, x.agc ? 0 : igi_for(x.gain_db, _caps.cu));
+      // (a gain the running stream follows by itself is no hardware change)
+      return std::make_tuple(channel_for(x.freq, w), w, x.rate_sel, x.agc,
+                             x.agc || live_gain(x, !_sweep.empty()) ? 0 : igi_for(x.gain_db, _caps.cu),
+                             x.depth);
     };
     const bool same_hw = hw(n) == hw(_set);
     _set = n;
+    _live_igi = igi_for(n.gain_db, _caps.cu);
     if (same_hw)
       return; // nothing for the chip to do: keep streaming
     _last_change = clk::now();
@@ -274,6 +277,7 @@ void Receiver::worker() {
   } done{this};
   uint64_t seq = 0;
   int consecutive_faults = 0;
+  unsigned short_depth = 0; // the last shortfall of posted transfers reported
   while (_active) {
     // Let a burst of setter calls settle before restarting.
     for (;;) {
@@ -340,13 +344,16 @@ void Receiver::worker() {
     StreamCfg c;
     c.la.rate_sel = cur.rate_sel;
     // >= 20 MS/s needs ~13 ms of posted URBs; the 8812CU wants ~100 ms (FINDINGS §4)
-    c.depth = _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
+    c.depth = cur.depth > 0 ? std::min(cur.depth, 1024) : _caps.cu || cur.rate_sel <= 2 ? 256 : 64;
     c.la.igi = cur.agc ? -1 : igi_for(cur.gain_db, _caps.cu);
     c.la.no_cca = !cur.agc;
-    c.la.dfir = !_caps.cu && width >= 40 ? width : 0; // 0 leaves devourer's DFIR (8822B: BW20 set; 8822C: per width)
+    // 0 leaves devourer's DFIR (8822B: BW20 set; 8822C: per width). The wide sets only where the rate carries
+    // them: a 40 MHz channel at 20 MS/s keeps the BW20 set (+-10 MHz) so nothing aliases into the band.
+    c.la.dfir = !_caps.cu && width >= 40 && fs >= width * 1e6 ? width : 0;
     if (!_caps.cu)
       c.la.dma_type = kDmaBothPaths8822b;
     c.gapped = cur.rate_sel < _caps.min_rate_sel;
+    c.live_igi = live_gain(cur, step >= 0) ? &_live_igi : nullptr;
     BankMeta meta;
     meta.gen = gen;
     meta.cfg = cfg;
@@ -376,7 +383,7 @@ void Receiver::worker() {
     uint64_t run_banks = 0;
     clk::time_point run_t0{};
     bool step_done = false;
-    const auto on_bank = [&](const uint8_t *bank, const BankInfo &) {
+    const auto on_bank = [&](const uint8_t *bank, const BankInfo &bi) {
       if (!clean_start) {
         clean_start = true;
         consecutive_faults = 0;
@@ -384,6 +391,7 @@ void Receiver::worker() {
         _st.error.clear();
       }
       meta.seq = seq++;
+      meta.gain_db = bi.igi < 0 ? -1 : gain_of(bi.igi, _caps.cu);
       {
         std::lock_guard<std::mutex> l(_m);
         _st.banks++;
@@ -407,6 +415,11 @@ void Receiver::worker() {
       ss = _caps.cu ? Stream8822c(*_s, c).run(on_bank, &_restart) : Stream8822b(*_s, c).run(on_bank, &_restart);
     } catch (const std::exception &e) {
       ss.error = e.what();
+    }
+    if (ss.depth && ss.depth < static_cast<unsigned>(c.depth) && ss.depth != short_depth) {
+      short_depth = ss.depth;
+      std::fprintf(stderr, "receiver: usbfs memory ran short, %u of %d bulk-IN transfers posted (usbcore.usbfs_memory_mb)\n",
+                   ss.depth, c.depth);
     }
     {
       std::lock_guard<std::mutex> l(_m);
