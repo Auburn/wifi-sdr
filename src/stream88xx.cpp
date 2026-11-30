@@ -167,8 +167,19 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
     return mixed ? -1 : live_applied;
   };
   // The whole start sequence; repeatable (load() halts and platform-resets the CPU first).
-  const auto start = [&] {
+  const auto start = [&](bool rxdma_cycle = false) {
     cpu.load(stream8822b_bin, stream8822b_bin_len);
+    // MEASURED (2026-11-30, USB 3, ~1 per 25-90 s at any rate): the MAC RX DMA can wedge mid-transfer;
+    // bulk-IN then gets nothing, and a CPU reload does not bring it back (a re-open did). Cycling
+    // RXDMA_EN (REG_CR bit 3) with the CPU halted does: 6 of 6 (`wsdr_probe stallfix`); HCI_RXDMA_EN
+    // (bit 1) or clearing the C2H request (0x294) did not. Only on a start retry (a wedged chip's
+    // starts all miss the first packet): cycled on every start, 23-30 of 200 sweep starts needed a
+    // retry against 0 of 200 without.
+    if (rxdma_cycle) {
+      const uint8_t cr = r.r8(0x0100);
+      r.w8(0x0100, static_cast<uint8_t>(cr & ~0x08));
+      r.w8(0x0100, cr);
+    }
     rx->apply(true); // MAC RX on, no frames accepted: the LA writer needs it
     la.configure(_c.la);
     for (auto &g : igi_reg)
@@ -268,7 +279,7 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
             st.start_retries++;
             cpu.halt();
             rd.stop();
-            start();
+            start(true);
             continue;
           }
           throw std::runtime_error("no packet within timeout (bank " + std::to_string(seq) + " part " +

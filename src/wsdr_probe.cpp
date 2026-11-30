@@ -21,6 +21,9 @@
 //   wsdr_probe regs --pid 0xb812 --dump PREFIX
 //       Dump MAC 0x000-0x7ff, 0x1000-0x17ff and 0xfe00-0xfe7f after bring-up (PREFIX-init.txt) and after
 //       the C2H RX-path setup (PREFIX-c2h.txt), in rtw88 debugfs mac_N layout, for register diffs.
+//   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300] --fix none|clearhalt|rwrelease|cr|cr1|cr3|rxdmamode|agg|c2hreq|regs
+//       Stream until the RX-DMA stall, confirm a plain restart gets nothing, apply --fix, report whether a
+//       run gets packets again (FINDINGS "The RX-DMA stall"). Ends at the first stall it does not clear.
 //   wsdr_probe stream --pid 0xb812 [--rate 5] [--seconds 10] [--out PREFIX] [--synthetic] [--guard-us 20]
 //       Continuous LA streaming (stream8822b.S): every ring bank shipped over C2H, reassembled and
 //       checked in order. --out writes PREFIX.cs16 (int16 I,Q, 12-bit << 4) + PREFIX.json. Path A;
@@ -66,6 +69,8 @@
 #include "session.h"
 #include "stream88xx.h"
 
+#include <libusb.h>
+
 using namespace wsdr;
 using clk = std::chrono::steady_clock;
 
@@ -73,6 +78,7 @@ namespace {
 
 struct Args {
   std::string cmd;
+  std::string fix = "none"; // stallfix: the recovery tried after a mid-stream stall
   OpenOpts open;
   LaRingCfg la;
   std::string dump;
@@ -188,6 +194,7 @@ bool parse(int argc, char **argv, Args &a) {
     else if (k == "--guard-us") a.guard_us = static_cast<int>(std::strtol(v(), nullptr, 0));
     else if (k == "--gapped") a.gapped = true;
     else if (k == "--out") a.out = v();
+    else if (k == "--fix") a.fix = v();
     else { std::fprintf(stderr, "unknown arg %s\n", k.c_str()); return false; }
   }
   return a.open.pid != 0;
@@ -805,6 +812,93 @@ int cmd_tapscan(Session &s, const Args &a) {
 
 std::atomic<bool> g_stop{false};
 
+// stallfix: stream until the RX-DMA stall (mid-stream "no packet"), confirm that a plain restart
+// (CPU reload + LA configure, as the Receiver's) still gets nothing, apply --fix, and see whether a run
+// gets packets again. --fix none|clearhalt|rwrelease|cr|rxdmamode|agg|c2hreq|regs (regs: all of the
+// register ones, in that order). Without recovery the run ends there (only a re-open clears it).
+int cmd_stallfix(Session &s, const Args &a) {
+  StreamCfg c;
+  c.la = a.la;
+  if (!a.rate_given)
+    c.la.rate_sel = 4;
+  c.depth = c.la.rate_sel <= 2 ? 256 : 64;
+  Reg &r = s.reg();
+  std::signal(SIGINT, [](int) { g_stop = true; });
+  const auto run = [&](double secs) {
+    const auto t0 = std::chrono::steady_clock::now();
+    return Stream8822b(s, c).run(
+        [&](const uint8_t *, const BankInfo &) {
+          return !g_stop && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < secs;
+        },
+        nullptr);
+  };
+  const auto fix = [&](const std::string &f) {
+    char d[160] = "";
+    if (f == "clearhalt") {
+      std::snprintf(d, sizeof d, "clear_halt rc %d", libusb_clear_halt(s.handle(), 0x84));
+    } else if (f == "rwrelease") { // 0x0284 BIT18 RW_RELEASE_EN pulse
+      const uint32_t v = r.r32(0x0284);
+      r.w32(0x0284, v | (1u << 18));
+      r.w32(0x0284, v & ~(1u << 18));
+      std::snprintf(d, sizeof d, "0284 %08x -> %08x", v, r.r32(0x0284));
+    } else if (f == "cr") { // REG_CR: HCI_RXDMA_EN (1) and RXDMA_EN (3) off and on
+      const uint8_t v = r.r8(0x0100);
+      r.w8(0x0100, v & ~0x0A);
+      r.w8(0x0100, v);
+      std::snprintf(d, sizeof d, "0100 %02x", v);
+    } else if (f == "cr1" || f == "cr3") { // one of them: HCI_RXDMA_EN (1) or RXDMA_EN (3)
+      const uint8_t v = r.r8(0x0100), b = f == "cr1" ? 0x02 : 0x08;
+      r.w8(0x0100, v & ~b);
+      r.w8(0x0100, v);
+      std::snprintf(d, sizeof d, "0100 %02x bit %d", v, f == "cr1" ? 1 : 3);
+    } else if (f == "rxdmamode") {
+      const uint32_t v = r.r32(0x0290);
+      r.w32(0x0290, 0);
+      r.w32(0x0290, v);
+      std::snprintf(d, sizeof d, "0290 %08x", v);
+    } else if (f == "agg") { // REG_TXDMA_PQ_MAP BIT_RXDMA_AGG_EN cycle
+      const uint32_t v = r.r32(0x010C);
+      r.w32(0x010C, v ^ 4);
+      r.w32(0x010C, v);
+      std::snprintf(d, sizeof d, "010c %08x", v);
+    } else if (f == "c2hreq") { // the C2H request register back to 0
+      const uint32_t v = r.r32(0x0294);
+      r.w32(0x0294, 0);
+      std::snprintf(d, sizeof d, "0294 %08x -> 0", v);
+    }
+    return std::string(d);
+  };
+  const auto t_end = std::chrono::steady_clock::now() + std::chrono::duration<double>(a.seconds);
+  for (int stall = 1; !g_stop && std::chrono::steady_clock::now() < t_end;) {
+    const StreamStats ss =
+        run(std::chrono::duration<double>(t_end - std::chrono::steady_clock::now()).count());
+    if (ss.error.empty())
+      break;
+    if (ss.banks == 0) {
+      std::printf("{\"ev\":\"start_fail\",\"error\":\"%s\"}\n", ss.error.c_str());
+      return 1;
+    }
+    const uint32_t r284 = r.r32(0x0284), r288 = r.r32(0x0288), r294 = r.r32(0x0294);
+    const StreamStats ctl = run(1.0); // the Receiver's restart
+    std::string done;
+    const std::vector<std::string> steps =
+        a.fix == "regs" ? std::vector<std::string>{"rwrelease", "cr", "rxdmamode", "agg", "c2hreq"}
+                        : std::vector<std::string>{a.fix};
+    for (const auto &f : steps)
+      done += f + " (" + fix(f) + ") ";
+    const StreamStats after = run(2.0);
+    std::printf("{\"ev\":\"stall\",\"n\":%d,\"at_bank\":%llu,\"error\":\"%s\",\"r284\":\"%08x\",\"r288\":\"%08x\","
+                "\"r294\":\"%08x\",\"restart_banks\":%llu,\"fix\":\"%s\",\"after_banks\":%llu,\"after_error\":\"%s\"}\n",
+                stall++, static_cast<unsigned long long>(ss.banks), ss.error.c_str(), r284, r288, r294,
+                static_cast<unsigned long long>(ctl.banks), done.c_str(), static_cast<unsigned long long>(after.banks),
+                after.error.c_str());
+    std::fflush(stdout);
+    if (ctl.banks || !after.banks)
+      return ctl.banks ? 0 : 1; // not the wedge, or not recovered: a re-open is needed either way
+  }
+  return 0;
+}
+
 int cmd_stream(Session &s, const Args &a) {
   StreamCfg c;
   c.la = a.la;
@@ -1068,7 +1162,7 @@ int main(int argc, char **argv) {
   }
   auto logger = std::make_shared<Logger>();
   Session s(logger);
-  if (a.cmd == "stream")
+  if (a.cmd == "stream" || a.cmd == "stallfix")
     a.open.thermal_track = false; // no host register traffic while streaming
   try {
     s.open(a.open);
@@ -1095,6 +1189,8 @@ int main(int argc, char **argv) {
   try {
     if (a.cmd == "stream")
       return cmd_stream(s, a);
+    if (a.cmd == "stallfix")
+      return cmd_stallfix(s, a);
     if (a.cmd == "dbgscan")
       return cmd_dbgscan(s, a);
     if (a.cmd == "tapscan")

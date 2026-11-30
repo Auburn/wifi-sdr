@@ -344,5 +344,7 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   ~150 s.
 - strays 0 in every run (no MAC RX frame reaches bulk-IN), no xHCI message in the kernel log at a
   stall, no USB 3 LPM on the port (no usb3_hardware_lpm_* attributes; power/control on).
-- Open: which side stops first (usbmon needs root), and whether another port, hub or cable changes
-  the rate.
+- Later the same day, with root: usbmon shows the chip's bulk-IN going quiet with 31 transfers posted and
+  EP0 still answering in ~0.1 ms. `wsdr_probe stallfix`: cycling RXDMA_EN (REG_CR bit 3) clears the
+  wedge (6 of 6); the streamer does it on a start retry. 40 MS/s, 5 min: 11 re-opens / 36.53 MS/s
+  before, 0 / 39.39 MS/s after. FINDINGS "The RX-DMA stall and its recovery".
