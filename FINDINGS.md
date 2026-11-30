@@ -352,6 +352,22 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
 - **The 8822B can notch its centre too** (2026-10-25, seen in wsdr-studio, not yet measured): 8812BU at
   USB 3, 40 MS/s continuous, 2.4 GHz (centre 2422 MHz): a deep, ~1 MHz wide dip at the centre. At 5 GHz
   (centre 5190) none was seen. Open: band/AGC dependence; if confirmed, offset tuning applies to the BU too.
+  **Measured 2026-11-30** (8812BU T4U, USB 3, IGI 0x30, CCA off, dma 4, path A; median PSD of 4096-pt
+  FFTs over 3-5 s, so Wi-Fi bursts drop out; dB relative to 2-4 MHz off centre, the 5 MS/s row to 1.5-2.2):
+
+  | band, rate, width (DFIR) | <0.25 MHz | 0.25-0.5 | 0.5-1 | 1-2 |
+  |---|---|---|---|---|
+  | 2.4 GHz, 20 MS/s, 20 MHz (BW20); centre 6 and 11, identical | -20.4 | -12.7 | -7.2 | -2.5 |
+  | 2.4 GHz, 20 MS/s, 40 MHz (BW20); centres 8 / 11 | -6.1 / -7.5 | -5.3 / -6.3 | -3.7 / -4.2 | -1.5 / -1.6 |
+  | 2.4 GHz, 40 MS/s, 40 MHz (BW40); centre 6 | -17.2 | -10.1 | -5.3 | -1.8 |
+  | 2.4 GHz, 10 MS/s, 20 MHz; centre 11 | -8.0 | -7.1 | -5.2 | -2.2 |
+  | 2.4 GHz, 5 MS/s, 20 MHz; centre 11 | -1.4 | -1.3 | -1.0 | -0.5 (1-1.5) |
+  | 5 GHz, 20 MS/s, 20 and 40 MHz; centre 118 | within ±0.5 dB | | | |
+
+  So the dip is a 2.4 GHz effect, ~1 MHz wide, at every rate from 10 MS/s up (5 MS/s: barely), deepest
+  at 20 MHz width. The 40 MHz width at 20 MS/s (#21) makes it shallower (-20 -> -7 dB). Centre 6 at 40
+  MHz width read only -1.4 dB, on a channel busy enough (rms 560 against ~50 at 5 GHz) that traffic
+  fills the median. AGC dependence not measured (fixed gain only).
   `Receiver` offers it only with `RxSettings::allow_gapped` and marks `BankMeta::gapped`.
 
 ### 5 GHz between the UNII-2 groups, ch 65..99 (2026-10-27)
