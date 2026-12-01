@@ -857,8 +857,11 @@ int cmd_stallfix(Session &s, const Args &a) {
 }
 
 // bandswitch: the noise floor at the open channel, after a retune to --to (Session::tune), with the
-// antenna switch 0xcbc[9:8] set for the new band (1: 5G, 2: 2.4G; devourer's coex_wlan_only sets it at
-// bring-up only), and with it put back. Path A, 20 MHz width; dB of the mean |x|^2 per bank (12-bit).
+// antenna switch 0xcbc[9:8] set for the new band (1: 5G, 2: 2.4G), and with the open band's put back:
+// an A/B of the switch. (devourer re-applies it on a band change since 5313efa, so "retuned" already
+// has it; before, coex_wlan_only set it at bring-up only. With 80f0284, 13 -> 116 at IGI 0x30 read
+// 26.2 / 26.2 / 26.3: with RF18's band bits right, the switch put back no longer moved the floor.)
+// Path A, 20 MHz width; dB of the mean |x|^2 per bank (12-bit).
 int cmd_bandswitch(Session &s, const Args &a) {
   StreamCfg c;
   c.la = a.la;
@@ -1187,6 +1190,10 @@ int main(int argc, char **argv) {
   Session s(logger);
   if (a.cmd == "stream" || a.cmd == "stallfix" || a.cmd == "bandswitch" || a.cmd == "bbdump")
     a.open.thermal_track = false; // no host register traffic while streaming
+  if ((a.cmd == "bandswitch" || a.cmd == "bbdump") && a.open.bw != 20) {
+    std::fprintf(stderr, "%s: 20 MHz only (it retunes at 20 MHz)\n", a.cmd.c_str());
+    return 2;
+  }
   try {
     s.open(a.open);
   } catch (const std::exception &e) {
