@@ -353,3 +353,12 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   in 240 s of `stallfix`, and 0 restarts / 39.99 MS/s in 5 min with and without the fix. The trigger
   is per port; the host never sees it. `stallfix` now keeps going after a stall the restart itself
   clears, and its stall line has `t_mono` (CLOCK_MONOTONIC) to line up with an ftrace.
+
+## 2026-11-30 — the band of the bring-up set the receive path (8812BU)
+- A hands-on wsdr-studio test showed the floor at the same settings 12-13 dB apart between sessions:
+  the one started on 2.4 GHz and retuned to 5 GHz was high. A daemon script (open in one band, retune,
+  record, four combinations, two rounds) reproduced it to 0.1 dB. `wsdr_probe bandswitch` pinned the
+  coex antenna switch 0xcbc[9:8], which only the bring-up writes; with it re-applied the 5G floor still
+  sat 5 dB low, and `wsdr_probe bbdump` (native vs retuned register diff) pointed at RF18's 5G band
+  bits. devourer (OpenIPC/devourer#612) re-applies both on a band change; the four
+  combinations then agree within 0.4 dB. FINDINGS "The band of the bring-up".

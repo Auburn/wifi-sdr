@@ -460,6 +460,32 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
   (on bus 6 only, so far); a stalling port is worth a try on another cable or with a USB 3 hub, whose
   port error counters (GET_PORT_ERR_COUNT) a root port does not have.
 
+### The band of the bring-up (8822B, 2026-11-30)
+- **The receive level followed the band the adapter was opened in, not the band it was tuned to.**
+  devourer's pure tune (`SetMonitorChannel` -> `set_channel_bw`, what `Session::tune` and every
+  Receiver retune use) left two per-band writes to the bring-up: the coex antenna switch
+  (`0xcbc[9:8]`, 1 = 5G, 2 = 2.4G) and RF18's 5G band bits (16, 8, only kept from the read).
+  OpenIPC/devourer#612 re-applies both on a band change.
+- **Measured** (T4U, USB 3, fixed 30 dB, CCA off, 20 MS/s, daemon recordings; median over bins of the
+  10th-percentile PSD, DC excluded, dB of 12-bit units), open on 2472 / 5580, measured on 2472 / 5580:
+  before, 69.4 / 62.8 and 62.9 / 45.1, the same in a second round to 0.1 dB; with the devourer fix,
+  69.3-69.7 / 45.1-45.2 and 69.6-69.7 / 45.1-45.2 (two rounds). At 10 dB, an AP on ch 1, opened on
+  5 GHz vs 2.4 GHz: bursts -10.7 dB and floor -12.7 dB, so the path, not added noise.
+- **The switch alone** (`wsdr_probe bandswitch`, path A bank power): opened on 13, set to 116, 39.0;
+  0xcbc[9:8] = 1, 25.8 (an open on 116: 26.2); back to 2, 39.0. Opened on 116, set to 13: 39.5, 46.1,
+  39.4 (an open on 13: 46.0). Bank power includes the DC offset, which hid the RF18 half: with the
+  switch fixed, the PSD floor still sat ~5 dB under a native 5G open until RF18 carried its band bits
+  (`wsdr_probe bbdump`: 0x10c74 / 0x30c74 on paths A / B against 0x30d74).
+- Left: the IQK is the bring-up band's (BB 0x1b20-0x1bf8, 0xc90/0xe90, RF 0x58 differ from a native
+  open). It showed nothing in these floors but does in the demodulator (devourer
+  `tests/band_change_rxcheck.cpp`): on ch 36 after a ch-1 bring-up a strong AP's beacon EVM reads
+  -54.9..-56.0 (raw phy-status byte) against -58.2..-58.6 native, SNR A median 52 against 60;
+  same-band retunes cost nothing. Re-running IQK on the band change recovers it (~44 ms) but left
+  RX deaf in 4 of 7 changes into 2.4 GHz, so devourer does not. For work that needs the best EVM,
+  open in the band it runs in. LCK: the CFO matched a native open's in every case.
+  Seen first in wsdr-studio as a ~10 MHz hump around the centre and a floor 12 dB high on 5 GHz after
+  a session started on 2.4 GHz.
+
 ### Gain changes while streaming (8822B, 2026-11-20)
 One unit (T4U v3, 2357:0115), USB 3, CCA off, ch 130 / 40 MHz. Levels are the noise floor (VTX off).
 - **Register writes misbehave while the streamer runs.** A write completes without error, but about

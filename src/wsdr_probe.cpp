@@ -21,6 +21,11 @@
 //   wsdr_probe regs --pid 0xb812 --dump PREFIX
 //       Dump MAC 0x000-0x7ff, 0x1000-0x17ff and 0xfe00-0xfe7f after bring-up (PREFIX-init.txt) and after
 //       the C2H RX-path setup (PREFIX-c2h.txt), in rtw88 debugfs mac_N layout, for register diffs.
+//   wsdr_probe bandswitch --pid 0xb812 --channel 13 --to 116 [--igi 0x30 --nocca --dma 4]
+//       The floor at the open channel, after a retune (Session::tune) to --to, with the coex antenna
+//       switch 0xcbc[9:8] written for the new band, and put back (FINDINGS "The band of the bring-up").
+//   wsdr_probe bbdump --pid 0xb812 --channel 116 [--to 116]
+//       BB 0x800-0x1ffc and RF 0x00-0xff of both paths after the open (or a retune), one JSON line.
 //   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300]
 //       Stream and report every RX-DMA stall and whether the restart after it gets packets (FINDINGS "The
 //       RX-DMA stall"). Ends early at a stall the restart does not clear.
@@ -109,6 +114,7 @@ struct Args {
   int d_us = 2000;    // latime: arm-to-trigger delay on the chip clock
   bool rate_given = false;
   double seconds = 10; // stream
+  int to = 0;           // bandswitch: the channel to retune to
   bool synthetic = false; // stream: host-filled banks, LA stopped
   bool gapped = false;    // stream: one bank per round (banks not contiguous)
   int guard_us = 20;      // stream
@@ -189,6 +195,7 @@ bool parse(int argc, char **argv, Args &a) {
     else if (k == "--settle") a.settle_ms = static_cast<int>(num(v()));
     else if (k == "--d-us") a.d_us = static_cast<int>(num(v()));
     else if (k == "--seconds") a.seconds = std::strtod(v(), nullptr);
+    else if (k == "--to") a.to = static_cast<int>(num(v()));
     else if (k == "--synthetic") a.synthetic = true;
     else if (k == "--guard-us") a.guard_us = static_cast<int>(std::strtol(v(), nullptr, 0));
     else if (k == "--gapped") a.gapped = true;
@@ -849,6 +856,75 @@ int cmd_stallfix(Session &s, const Args &a) {
   return 0;
 }
 
+// bandswitch: the noise floor at the open channel, after a retune to --to (Session::tune), with the
+// antenna switch 0xcbc[9:8] set for the new band (1: 5G, 2: 2.4G), and with the open band's put back:
+// an A/B of the switch. (devourer re-applies it on a band change since 5313efa, so "retuned" already
+// has it; before, coex_wlan_only set it at bring-up only. With 80f0284, 13 -> 116 at IGI 0x30 read
+// 26.2 / 26.2 / 26.3: with RF18's band bits right, the switch put back no longer moved the floor.)
+// Path A, 20 MHz width; dB of the mean |x|^2 per bank (12-bit).
+int cmd_bandswitch(Session &s, const Args &a) {
+  StreamCfg c;
+  c.la = a.la;
+  if (!a.rate_given)
+    c.la.rate_sel = 2;
+  c.depth = 256;
+  Reg &r = s.reg();
+  const auto measure = [&](const char *what, int ch) {
+    std::vector<double> p;
+    const auto end = clk::now() + std::chrono::milliseconds(1500);
+    const StreamStats ss = Stream8822b(s, c).run(
+        [&](const uint8_t *bank, const BankInfo &) {
+          double e = 0;
+          for (size_t i = 0; i < Stream8822b::kBankSamples; i++) {
+            uint64_t w;
+            std::memcpy(&w, bank + 8 * i, 8);
+            const double x = la_i(w), y = la_q(w);
+            e += x * x + y * y;
+          }
+          p.push_back(10 * std::log10(e / Stream8822b::kBankSamples + 1e-9));
+          return clk::now() < end;
+        },
+        nullptr);
+    std::sort(p.begin(), p.end());
+    const auto q = [&](double f) { return p.empty() ? 0.0 : p[static_cast<size_t>(f * (p.size() - 1))]; };
+    std::printf("{\"ev\":\"floor\",\"what\":\"%s\",\"ch\":%d,\"cbc\":\"%08x\",\"banks\":%zu,\"p10\":%.1f,\"median\":%.1f,"
+                "\"error\":\"%s\"}\n",
+                what, ch, r.r32(0x0cbc), p.size(), q(0.1), q(0.5), ss.error.c_str());
+    std::fflush(stdout);
+  };
+  const auto ant = [&](bool g5) {
+    const uint32_t v = r.r32(0x0cbc);
+    r.w32(0x0cbc, (v & ~0x300u) | ((g5 ? 1u : 2u) << 8));
+  };
+  const int from = a.open.channel, to = a.to ? a.to : from;
+  measure("open", from);
+  s.tune(to, 20, 0);
+  measure("retuned", to);
+  ant(to > 14);
+  measure("retuned+ant", to);
+  ant(from > 14);
+  measure("retuned+ant_back", to);
+  return 0;
+}
+
+// bbdump: BB 0x800-0x1ffc and RF 0x00-0xff of both paths (direct window 0x2800 / 0x2c00, rtw88
+// rf_base_addr) after the open, or after a retune to --to; one JSON line each, for diffs.
+int cmd_bbdump(Session &s, const Args &a) {
+  Reg &r = s.reg();
+  if (a.to)
+    s.tune(a.to, 20, 0);
+  std::printf("{\"ev\":\"bbdump\",\"open\":%d,\"to\":%d,\"bb\":{", a.open.channel, a.to);
+  for (uint32_t ad = 0x800; ad < 0x2000; ad += 4)
+    std::printf("%s\"%04x\":\"%08x\"", ad == 0x800 ? "" : ",", ad, r.r32(static_cast<uint16_t>(ad)));
+  std::printf("},\"rf\":{");
+  for (int p = 0; p < 2; p++)
+    for (uint32_t ra = 0; ra < 0x100; ra++)
+      std::printf("%s\"%c%02x\":\"%05x\"", p || ra ? "," : "", p ? 'b' : 'a', ra,
+                  r.r32(static_cast<uint16_t>((p ? 0x2c00 : 0x2800) + 4 * ra)) & 0xfffff);
+  std::printf("}}\n");
+  return 0;
+}
+
 int cmd_stream(Session &s, const Args &a) {
   StreamCfg c;
   c.la = a.la;
@@ -1112,8 +1188,12 @@ int main(int argc, char **argv) {
   }
   auto logger = std::make_shared<Logger>();
   Session s(logger);
-  if (a.cmd == "stream" || a.cmd == "stallfix")
+  if (a.cmd == "stream" || a.cmd == "stallfix" || a.cmd == "bandswitch" || a.cmd == "bbdump")
     a.open.thermal_track = false; // no host register traffic while streaming
+  if ((a.cmd == "bandswitch" || a.cmd == "bbdump") && a.open.bw != 20) {
+    std::fprintf(stderr, "%s: 20 MHz only (it retunes at 20 MHz)\n", a.cmd.c_str());
+    return 2;
+  }
   try {
     s.open(a.open);
   } catch (const std::exception &e) {
@@ -1141,6 +1221,10 @@ int main(int argc, char **argv) {
       return cmd_stream(s, a);
     if (a.cmd == "stallfix")
       return cmd_stallfix(s, a);
+    if (a.cmd == "bandswitch")
+      return cmd_bandswitch(s, a);
+    if (a.cmd == "bbdump")
+      return cmd_bbdump(s, a);
     if (a.cmd == "dbgscan")
       return cmd_dbgscan(s, a);
     if (a.cmd == "tapscan")
