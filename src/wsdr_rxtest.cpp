@@ -210,10 +210,12 @@ int main(int argc, char **argv) {
                   g, a.size(), pc(a, 0), pc(a, .5), pc(a, .99), pc(a, 1), pc(b, 0), pc(b, .5), pc(b, .99), pc(b, 1));
     }
   }
-  std::printf("{\"ev\":\"rxtest\",\"banks\":%llu,\"msps\":%.2f,\"gens\":%llu,\"restarts\":%llu,\"sink_mean_us\":%.2f,"
-              "\"sink_max_us\":%.1f,\"state\":\"%s\",\"error\":\"%s\",\"last_fault\":\"%s\"}\n",
+  std::printf("{\"ev\":\"rxtest\",\"banks\":%llu,\"msps\":%.2f,\"gens\":%llu,\"restarts\":%llu,\"rxdma_stalls\":%u,"
+              "\"rxdma_pulses\":%llu,\"sink_mean_us\":%.2f,\"sink_max_us\":%.1f,\"state\":\"%s\",\"error\":\"%s\","
+              "\"last_fault\":\"%s\"}\n",
               static_cast<unsigned long long>(banks.load()), banks * 8192.0 / el / 1e6,
               static_cast<unsigned long long>(gens.load()), static_cast<unsigned long long>(st.restarts),
+              st.rxdma_stalls, static_cast<unsigned long long>(st.rxdma_pulses),
               banks ? sink_ns / 1e3 / banks : 0.0, sink_max_ns / 1e3, rx_state_name(st.state), st.error.c_str(), st.last_fault.c_str());
   rx.close();
   return st.state == RxState::Lost || st.state == RxState::Error ? 1 : 0;

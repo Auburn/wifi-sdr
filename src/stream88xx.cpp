@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <thread>
 
 #include "bulkin88xx.h"
 #include "c2h88xx.h"
@@ -32,6 +33,7 @@ constexpr uint32_t kBankC2h[2] = {0x16000u, 0x06000u}; // TXFF 0x20000 / 0x30000
 constexpr uint8_t kSentinel[8] = {0xE1, 0xF1, 0x47, 0x5E, 0xA5, 0xA5, 0xA5, 0xA5}; // stream8822b.S
 
 constexpr unsigned kStartRetries = 2;
+constexpr int kFull = 16384; // a whole bulk-IN transfer (InOrderReader's buffers)
 
 size_t chunk_off(int k) { return Stream8822b::kPrefix + static_cast<size_t>(k) * Stream8822b::kChunk; }
 
@@ -73,6 +75,37 @@ std::string chip_state(Reg &r, Cpu8822b &cpu) {
   }
 }
 
+// The RX-DMA stall (FINDINGS): no packet for a whole timeout, yet the request last written to 0x294 is still
+// pending (BIT16), where a working engine takes one in ~40 us. Read twice, apart.
+bool c2h_pending(Reg &r) {
+  try {
+    if (!(r.r32(0x0294) & 0x10000u))
+      return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    return (r.r32(0x0294) & 0x10000u) != 0;
+  } catch (...) {
+    return false; // the chip does not answer: not this (an unplug, which the Receiver reports as Lost)
+  }
+}
+
+// A packet the onboard program freed with an RX DMA pulse (SEND in stream8822b.S) comes with K bytes before it,
+// K a multiple of the 1024-byte USB packet: what had left the chip by then, the packet's own start. The transfer
+// then fills up (16384 bytes, the packet's descriptor at K) and the rest of the packet comes as one of K - 8 bytes.
+// MEASURED (fpvDROID, Pixel 8 Pro at 20 MS/s): K is 8192 for a stalled packet (97 % of the stalls are at a bank's
+// first packet), and 5120..14336 where the pulse came on a packet that was only slow. K = 15360 is also what a
+// packet the chip cut short of its last 1016 bytes looks like, with no pulse: then the bytes before K are another
+// packet's, and the bank cannot be completed. two: the full transfer with the rest (len2 bytes) right after it;
+// desc12: the data descriptor's first 12 bytes. Returns K (the packet starts at two + K), or 0: not such a packet.
+int pulsed_packet_at(const uint8_t *two, int len2, const uint8_t *desc12) {
+  constexpr int kCut = kFull - 1024;
+  const int k = len2 + 8;
+  if (k < 1024 || k > kCut || k % 1024 != 0 || std::memcmp(two + k, desc12, 12) != 0)
+    return 0;
+  if (k == kCut && std::memcmp(two, two + k, kFull - k) != 0) // the packet before, cut short
+    return 0;
+  return k;
+}
+
 } // namespace
 
 StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const BankInfo &)> &on_bank,
@@ -94,6 +127,7 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
   desc(data_desc, kChunk);
   desc(trl_desc, kTrailerPayload);
   std::vector<uint8_t> bank(kBankBytes);
+  std::vector<uint8_t> mend(2 * kFull); // a packet freed by an RX DMA pulse, as it came (pulsed_packet_at)
   bool seen[2] = {false, false};
   const auto t0 = clk::now();
   // Live gain. While the streamer runs the chip executes most register writes with the data of the last
@@ -200,8 +234,8 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
     std::memcpy(trl, trl_desc, 24);
     r.sram_write(kTrailerOcp, trl, sizeof trl);
 
-    uint32_t state[10] = {0, 0, 0, 0, 0, _c.synthetic ? 0u : 1u, period5, static_cast<uint32_t>(guard5), 0,
-                          _c.gapped ? 1u : 0u};
+    uint32_t state[13] = {0, 0, 0, 0, 0, _c.synthetic ? 0u : 1u, period5, static_cast<uint32_t>(guard5), 0,
+                          _c.gapped ? 1u : 0u, _c.rxdma_pulse_us, 0, 0};
     std::memcpy(&state[8], data_desc, 4);
     cpu.dmem_write(kStateOff, state, sizeof state);
     uint32_t rec[2][16] = {};
@@ -273,17 +307,23 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
             stopped = true;
             break;
           }
-          const std::string why = first ? chip_state(r, cpu) : ""; // mid-stream the chip may not answer
+          // counted, so that the Receiver has the onboard program free the stall itself from the next run on
+          // (StreamCfg::rxdma_pulse_us)
+          const bool stalled = c2h_pending(r);
+          st.stalls += stalled;
+          // mid-stream the chip may not answer (unless it just did)
+          const std::string why = first || stalled ? chip_state(r, cpu) : "";
           if (retry) {
-            std::fprintf(stderr, "stream: no first packet in %u ms, starting again%s\n", first_ms, why.c_str());
+            std::fprintf(stderr, "stream: no first packet in %u ms%s, starting again%s\n", first_ms,
+                         stalled ? " (RX-DMA stall)" : "", why.c_str());
             st.start_retries++;
             cpu.halt();
             rd.stop();
             start(true);
             continue;
           }
-          throw std::runtime_error("no packet within timeout (bank " + std::to_string(seq) + " part " +
-                                   std::to_string(part) + ")" + why);
+          throw std::runtime_error(std::string(stalled ? "RX-DMA stall: " : "") + "no packet within timeout (bank " +
+                                   std::to_string(seq) + " part " + std::to_string(part) + ")" + why);
         }
         if (d.status != LIBUSB_TRANSFER_COMPLETED)
           throw std::runtime_error("bulk-IN status " + std::to_string(d.status));
@@ -300,19 +340,49 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
           continue;
         }
         const bool trailer = part == 4;
+        const uint8_t *pkt = d.data;
+        int len = d.len;
+        if (!trailer && d.len == kFull) { // a packet freed by an RX DMA pulse, with its start twice
+          std::memcpy(mend.data(), d.data, kFull);
+          rd.release();
+          if (!next(d, _c.pkt_timeout_ms)) {
+            if (stop && *stop) {
+              stopped = true;
+              break;
+            }
+            throw std::runtime_error("framing: bank " + std::to_string(seq) + " part " + std::to_string(part) +
+                                     " len 16384 and no transfer after it");
+          }
+          if (d.status != LIBUSB_TRANSFER_COMPLETED)
+            throw std::runtime_error("bulk-IN status " + std::to_string(d.status));
+          std::memcpy(mend.data() + kFull, d.data, static_cast<size_t>(d.len));
+          const int k = pulsed_packet_at(mend.data(), d.len, data_desc);
+          if (!k)
+            throw std::runtime_error("framing: bank " + std::to_string(seq) + " part " + std::to_string(part) +
+                                     " len 16384 + " + std::to_string(d.len) + " desc " + hex12(mend.data()));
+          st.mended++;
+          pkt = mend.data() + k;
+          len = static_cast<int>(24 + kChunk);
+        }
         const uint8_t *want = trailer ? trl_desc : data_desc;
         const size_t want_len = 24 + (trailer ? kTrailerPayload : kChunk);
-        if (static_cast<size_t>(d.len) != want_len || std::memcmp(d.data, want, 12) != 0)
+        if (static_cast<size_t>(len) != want_len || std::memcmp(pkt, want, 12) != 0)
           throw std::runtime_error("framing: bank " + std::to_string(seq) + " part " + std::to_string(part) +
-                                   " len " + std::to_string(d.len) + " desc " + hex12(d.data));
+                                   " len " + std::to_string(len) + " desc " + hex12(pkt));
         if (!trailer) {
-          std::memcpy(bank.data() + chunk_off(part), d.data + 24, kChunk);
+          std::memcpy(bank.data() + chunk_off(part), pkt + 24, kChunk);
         } else {
-          std::memcpy(bank.data(), d.data + 24, kPrefix);
-          uint32_t stamp[4];
-          std::memcpy(stamp, d.data + 24 + kPrefix, sizeof stamp);
+          std::memcpy(bank.data(), pkt + 24, kPrefix);
+          uint32_t stamp[5];
+          std::memcpy(stamp, pkt + 24 + kPrefix, sizeof stamp);
           if (stamp[0] != seq)
             throw std::runtime_error("trailer seq " + std::to_string(stamp[0]) + " != " + std::to_string(seq));
+          if (stamp[4] != st.rx_pulses) { // the onboard program freed a stalled request (see SEND)
+            if (stamp[4] <= 3 || stamp[4] % 200 == 0)
+              std::fprintf(stderr, "stream: bank %u: the chip pulsed its RX DMA to free a stalled packet (%u this run, "
+                                   "%u packets put back together)\n", seq, stamp[4], st.mended);
+            st.rx_pulses = stamp[4];
+          }
           bi.late_us = static_cast<int32_t>(stamp[2] - stamp[1]) / 5.0;
           bi.ship_us = static_cast<int32_t>(stamp[3] - stamp[2]) / 5.0;
           bi.end_us = static_cast<int32_t>(stamp[3] - stamp[1]) / 5.0;

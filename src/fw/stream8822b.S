@@ -27,9 +27,10 @@
 #   +0x00 magic 0x57535431 ("WST1")  +0x04 seq (banks shipped)   +0x08 state (1 = running)
 #   +0x0C target5 (current bank)     +0x10 t_arm (us)           *+0x14 arm LA (0 = synthetic)
 #  *+0x18 period5                   *+0x1C guard5               *+0x20 data descriptor word 0
-#  *+0x24 gapped (1) / continuous (0)
+#  *+0x24 gapped (1) / continuous (0)  *+0x28 us a request may stay pending before an RX DMA pulse (0: never)
+#   +0x2C when the request in hand was written (us)             *+0x30 RX DMA pulses given (seeded 0)
 #  *+0x100, +0x140 bank 0 / 1 records: +0 bank CPU base, +4 + 8k {descriptor CPU addr, request}
-# Trailer payload (RX SRAM, CPU 0xb8701018): 128 B prefix, then seq, target5, start5, end5.
+# Trailer payload (RX SRAM, CPU 0xb8701018): 128 B prefix, then seq, target5, start5, end5, pulses.
         .set    noreorder
         .set    mips16
 
@@ -46,12 +47,44 @@
         .endm
 
         # Write the C2H request in v0 and wait for the engine to take the packet (clobbers v0, v1).
+        #
+        # The RX-DMA stall (FINDINGS): now and then the engine never takes a request (0x294 BIT16 stays
+        # set). Switching the RX DMA enables in REG_CR (0x100 bits 1 and 3) off and on lets it go again,
+        # with no restart: so a request still pending +0x28 us after it was written gets that pulse,
+        # counted at +0x30, and the wait starts over. A limit of 0 waits for ever. The engine takes a
+        # 16 KiB packet in 38..49 us at USB 3. The packet so freed comes with its own start twice; the
+        # host puts it back together (stream88xx.cpp).
         .macro  SEND
         sw      $2, 0x294($17)
+        lw      $3, 0x568($17)
+        sw      $3, 0x2c($16)           # when the request was written (us)
 99:     lw      $2, 0x294($17)
         lui     $3, 1
         and     $2, $3
-        bnez    $2, 99b
+        beqz    $2, 97f                 # taken: done
+        lw      $3, 0x28($16)
+        beqz    $3, 99b                 # no limit
+        lw      $2, 0x568($17)
+        lw      $3, 0x2c($16)
+        subu    $2, $2, $3              # us waited so far
+        lw      $3, 0x28($16)
+        sltu    $2, $3
+        btnez   99b                     # within the limit
+        lbu     $2, 0x100($17)
+        li      $3, 0xf5
+        and     $3, $2
+        sb      $3, 0x100($17)          # HCI_RXDMA_EN and RXDMA_EN off
+        li      $3, 40
+98:     addiu   $3, -1
+        bnez    $3, 98b                 # ~10 us
+        sb      $2, 0x100($17)          # and on again
+        lw      $2, 0x30($16)
+        addiu   $2, 1
+        sw      $2, 0x30($16)           # pulses given
+        lw      $3, 0x568($17)
+        sw      $3, 0x2c($16)
+        b       99b
+97:
         .endm
 
         .text
@@ -139,6 +172,8 @@ bank:   lw      $3, 0x24($16)
         NOW5
         LI32    $6, 0xb8701098
         sw      $2, 12($6)              # end5
+        lw      $2, 0x30($16)
+        sw      $2, 16($6)              # RX DMA pulses given so far (see SEND)
         lw      $6, 0($7)
         LI32    $2, 0xfff8
         addu    $6, $6, $2              # a2 = last sample of the bank

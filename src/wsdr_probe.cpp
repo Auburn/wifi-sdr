@@ -26,10 +26,12 @@
 //       switch 0xcbc[9:8] written for the new band, and put back (FINDINGS "The band of the bring-up").
 //   wsdr_probe bbdump --pid 0xb812 --channel 116 [--to 116]
 //       BB 0x800-0x1ffc and RF 0x00-0xff of both paths after the open (or a retune), one JSON line.
-//   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300]
+//   wsdr_probe stallfix --pid 0xb812 [--rate 4] [--seconds 300] [--pulse-us 100]
 //       Stream and report every RX-DMA stall and whether the restart after it gets packets (FINDINGS "The
-//       RX-DMA stall"). Ends early at a stall the restart does not clear.
+//       RX-DMA stall"). Ends early at a stall the restart does not clear. --pulse-us: the onboard program
+//       frees a stall itself after that wait (StreamCfg::rxdma_pulse_us); the end line counts its pulses.
 //   wsdr_probe stream --pid 0xb812 [--rate 5] [--seconds 10] [--out PREFIX] [--synthetic] [--guard-us 20]
+//       [--pulse-us 100]
 //       Continuous LA streaming (stream8822b.S): every ring bank shipped over C2H, reassembled and
 //       checked in order. --out writes PREFIX.cs16 (int16 I,Q, 12-bit << 4) + PREFIX.json. Path A;
 //       --path b|ab with --dma 4 (or 5): path B (bits [47:24] of the word), ab adds PREFIX-b.cs16. The
@@ -127,6 +129,7 @@ struct Args {
   bool synthetic = false; // stream: host-filled banks, LA stopped
   bool gapped = false;    // stream: one bank per round (banks not contiguous)
   int guard_us = 20;      // stream
+  unsigned pulse_us = 0;  // stream, stallfix: StreamCfg::rxdma_pulse_us (0: none)
   std::string out;        // stream: output prefix
   RecFormat format = RecFormat::cs16; // stream --out: --raw pk48, --raw-u64 u64, --format pk48|u64|cs16|sigmf
   std::string plan;       // tapscan: plan file
@@ -208,6 +211,7 @@ bool parse(int argc, char **argv, Args &a) {
     else if (k == "--to") a.to = static_cast<int>(num(v()));
     else if (k == "--synthetic") a.synthetic = true;
     else if (k == "--guard-us") a.guard_us = static_cast<int>(std::strtol(v(), nullptr, 0));
+    else if (k == "--pulse-us") a.pulse_us = static_cast<unsigned>(num(v()));
     else if (k == "--gapped") a.gapped = true;
     else if (k == "--raw") a.format = RecFormat::pk48;
     else if (k == "--raw-u64") a.format = RecFormat::u64;
@@ -840,11 +844,21 @@ int cmd_stallfix(Session &s, const Args &a) {
   if (!a.rate_given)
     c.la.rate_sel = 4;
   c.depth = c.la.rate_sel <= 2 ? 256 : 64;
+  c.rxdma_pulse_us = a.pulse_us;
   Reg &r = s.reg();
   std::signal(SIGINT, [](int) { g_stop = true; });
+  unsigned pulses = 0, mended = 0; // of all the runs
   const auto run = [&](clk::time_point end) {
-    return Stream8822b(s, c).run([&](const uint8_t *, const BankInfo &) { return !g_stop && clk::now() < end; },
-                                 nullptr);
+    const StreamStats ss = Stream8822b(s, c).run(
+        [&](const uint8_t *, const BankInfo &) { return !g_stop && clk::now() < end; }, nullptr);
+    pulses += ss.rx_pulses;
+    mended += ss.mended;
+    return ss;
+  };
+  const auto done = [&](int rc) {
+    std::printf("{\"ev\":\"stallfix.done\",\"pulse_us\":%u,\"pulses\":%u,\"mended\":%u}\n", c.rxdma_pulse_us, pulses,
+                mended);
+    return rc;
   };
   const auto t_end = clk::now() + std::chrono::duration_cast<clk::duration>(std::chrono::duration<double>(a.seconds));
   for (int stall = 1; !g_stop && clk::now() < t_end;) {
@@ -853,7 +867,7 @@ int cmd_stallfix(Session &s, const Args &a) {
       break;
     if (ss.banks == 0) {
       std::printf("{\"ev\":\"start_fail\",\"error\":\"%s\"}\n", ss.error.c_str());
-      return 1;
+      return done(1);
     }
     const double t_mono = std::chrono::duration<double>(clk::now().time_since_epoch()).count();
     const uint32_t r284 = r.r32(0x0284), r288 = r.r32(0x0288), r294 = r.r32(0x0294);
@@ -864,9 +878,9 @@ int cmd_stallfix(Session &s, const Args &a) {
                 static_cast<unsigned long long>(ctl.banks));
     std::fflush(stdout);
     if (!ctl.banks)
-      return 1; // not recovered: only a re-open clears it
+      return done(1); // not recovered: only a re-open clears it
   }
-  return 0;
+  return done(0);
 }
 
 // bandswitch: the noise floor at the open channel, after a retune to --to (Session::tune), with the
@@ -949,6 +963,7 @@ int cmd_stream(Session &s, const Args &a) {
   c.depth = std::clamp(a.depth > 16 ? a.depth : c.la.rate_sel <= 2 ? 256 : 32, 4, 512);
   c.guard_us = a.guard_us;
   c.gapped = a.gapped;
+  c.rxdma_pulse_us = a.pulse_us;
   Stream8822b st(s, c);
   if (!(a.seconds > 0) || (!a.gapped && !(a.seconds < 1e6)))
     throw std::runtime_error("--seconds must be > 0 (and finite unless --gapped)");
@@ -1123,12 +1138,14 @@ int cmd_stream(Session &s, const Args &a) {
   std::snprintf(summary, sizeof summary,
                 "{\"ev\":\"stream\",\"ok\":%d,\"synthetic\":%d,\"rate_sel\":%d,\"fs\":%.0f,\"channel\":%d,"
                 "\"banks\":%llu,\"samples\":%llu,\"stream_s\":%.3f,\"wall_s\":%.3f,\"mbps_wire\":%.2f,"
-                "\"strays\":%u,\"start_retries\":%u,\"stale\":%u,\"pattern_bad\":%u,\"late_max_us\":%.1f,"
+                "\"strays\":%u,\"start_retries\":%u,\"stalls\":%u,\"rx_pulses\":%u,\"mended\":%u,\"stale\":%u,"
+                "\"pattern_bad\":%u,\"late_max_us\":%.1f,"
                 "\"ship_max_us\":%.1f,\"end_max_us\":%.1f,\"budget_us\":%.1f,\"rms\":%.1f,\"error\":\"%s\"}",
                 ok ? 1 : 0, c.synthetic ? 1 : 0, c.la.rate_sel, st.fs(), a.open.channel,
                 static_cast<unsigned long long>(ss.banks),
                 static_cast<unsigned long long>(ss.banks * Stream8822b::kBankSamples), secs, ss.wall_s,
-                ss.wall_s > 0 ? ss.banks * 65536.0 / ss.wall_s / 1e6 : 0.0, ss.strays, ss.start_retries, ss.stale,
+                ss.wall_s > 0 ? ss.banks * 65536.0 / ss.wall_s / 1e6 : 0.0, ss.strays, ss.start_retries, ss.stalls,
+                ss.rx_pulses, ss.mended, ss.stale,
                 ss.pattern_bad, ss.late_max_us, ss.ship_max_us, ss.end_max_us, st.period_us() - c.guard_us,
                 n ? std::sqrt(e2 / (n * Stream8822b::kBankSamples)) : 0.0, ss.error.c_str());
   std::printf("%s\n", summary);

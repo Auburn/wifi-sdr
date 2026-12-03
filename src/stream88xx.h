@@ -5,7 +5,8 @@
 // rate_sel 5 (2.5 MS/s, 20 MB/s) is the comfortable setting and 4 (5 MS/s, 40 MB/s) the ceiling.
 //
 // Integrity checks per bank:
-//   framing   every packet is the expected C2H descriptor + length, in order; trailer seq matches
+//   framing   every packet is the expected C2H descriptor + length, in order; trailer seq matches (a packet
+//             freed by an RX DMA pulse, StreamCfg::rxdma_pulse_us, is put back together first)
 //   timing    the CPU's own stamps: shipping must end before the ADC re-enters the bank
 //   staleness live data: the descriptors and the last-sample sentinel the CPU wrote last revolution
 //             must have been overwritten by the ADC (if not, that part of the bank is old data);
@@ -36,6 +37,12 @@ struct StreamCfg {
   // 8822B, continuous, la.igi >= 0: the stream follows this IGI while it runs, no restart (FINDINGS
   // "Gain changes while streaming"). Stream8822c ignores it.
   const std::atomic<int> *live_igi = nullptr;
+  // 8822B: the onboard program switches the RX DMA enables off and on when the C2H engine has not taken a
+  // request after this many us, which frees the RX-DMA stall inside the bank instead of a restart (SEND in
+  // stream8822b.S; counted in StreamStats::rx_pulses). 0: it waits for ever. USB 3 only: a 16 KiB packet takes
+  // ~350 us at high speed. The Receiver sets 100 once a run has met the stall (StreamStats::stalls).
+  // Stream8822c ignores it.
+  unsigned rxdma_pulse_us = 0;
 };
 
 struct BankInfo {
@@ -57,6 +64,9 @@ struct StreamStats {
   unsigned pattern_bad = 0;
   unsigned start_retries = 0; // starts repeated because the first packet never came (issue #2)
   unsigned depth = 0;      // bulk-IN transfers posted: below StreamCfg::depth when usbfs memory ran short
+  unsigned stalls = 0;     // timeouts with the C2H request still pending in 0x294: the RX-DMA stall
+  unsigned rx_pulses = 0;  // RX DMA pulses the onboard program gave (StreamCfg::rxdma_pulse_us), as of the last trailer
+  unsigned mended = 0;     // packets that came with their start twice after such a pulse, put back together
   double late_max_us = 0, ship_max_us = 0, end_max_us = 0;
   double wall_s = 0;
   std::string error;       // empty unless the stream stopped on a fault
@@ -68,7 +78,7 @@ public:
   static constexpr size_t kBankSamples = kBankBytes / 8;
   static constexpr size_t kPrefix = 128;
   static constexpr size_t kChunk = 16352;
-  static constexpr size_t kTrailerPayload = kPrefix + 16;
+  static constexpr size_t kTrailerPayload = kPrefix + 20; // + seq, target5, start5, end5, pulses
 
   Stream8822b(Session &s, const StreamCfg &c) : _s(s), _c(c) {}
   double fs() const { return 80e6 / (1u << _c.la.rate_sel); }

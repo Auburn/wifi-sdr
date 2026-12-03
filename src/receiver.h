@@ -106,6 +106,9 @@ struct RxStatus {
   bool gapped = false;   // the current run is gapped (BankMeta::gapped)
   unsigned start_retries = 0; // stream starts repeated because the first packet never came (issue #2)
   uint64_t reopens = 0;  // in-place re-opens after restarts kept failing
+  unsigned rxdma_stalls = 0; // stream timeouts that found the RX-DMA stall (the C2H request left pending)
+  uint64_t rxdma_pulses = 0; // RX DMA pulses the onboard program gave to free it, without a restart (StreamCfg::
+                             // rxdma_pulse_us; added as each run ends)
   int step = -1;         // sweep step of the current run (-1: not sweeping)
   uint32_t pass = 0;     // its sweep pass
 };
