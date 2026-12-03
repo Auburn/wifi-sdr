@@ -693,10 +693,10 @@ int cmd_stream(Session &s, const Args &a) {
           acc += double(I) * I + double(Q) * Q;
           accb += double(Ib) * Ib + double(Qb) * Qb;
         }
-        ea2 += acc;
-        eb2 += accb;
         if (!a.out.empty() && !rec.push(bank, Stream8822c::kBankBytes))
           return false; // the disk fell behind by the whole ring, or a write failed
+        ea2 += acc;
+        eb2 += accb;
         if (++n % every == 0) {
           std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms_a\":%.1f,\"rms_b\":%.1f,"
                       "\"late_us\":%.1f,\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d}\n",

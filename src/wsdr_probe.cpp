@@ -961,6 +961,8 @@ int cmd_stream(Session &s, const Args &a) {
     throw std::runtime_error("--path is a, b or ab");
   if (path != RecPath::a && c.la.dma_type != 4 && c.la.dma_type != 5) // other formats carry no path B in [47:24]
     throw std::runtime_error("--path b|ab needs --dma 4 or 5 (path B in bits [47:24])");
+  if ((a.format == RecFormat::pk48 || a.format == RecFormat::u64) && a.out.empty())
+    throw std::runtime_error("--raw needs --out");
   // src/recording.h: PREFIX.cs16 (A, or B alone) + PREFIX-b.cs16 with --path ab; --raw: PREFIX.pk48 (every
   // path in the word; --raw-u64: PREFIX.u64); --format sigmf: one path as SigMF; and the metadata.
   // The USB callback only copies each bank into the Recorder's ring; its writer thread writes them. A file
@@ -1093,9 +1095,9 @@ int cmd_stream(Session &s, const Args &a) {
           const int I = la_i(w), Q = la_q(w);
           acc += double(I) * I + double(Q) * Q;
         }
-        e2 += acc;
         if (!a.out.empty() && !rec.push(bank, Stream8822b::kBankBytes))
           return false; // the disk fell behind by the whole ring (~0.4 s at 40 MS/s), or a write failed
+        e2 += acc;
         if (++n % every == 0) {
           std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms\":%.1f,\"late_us\":%.1f,"
                       "\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d,\"queued\":%llu}\n",

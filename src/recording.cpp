@@ -131,8 +131,10 @@ void RecFile::open(const RecOpts &o) {
   for (const std::string &p : files) {
     Out out;
     out.fd = ::open(p.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC | (o.exclusive ? O_EXCL : O_TRUNC), 0644);
-    if (out.fd < 0)
-      abandon(std::system_error(errno, std::generic_category(), "recording: " + p));
+    if (out.fd < 0) {
+      const int e = errno;
+      abandon(std::system_error(e, std::generic_category(), "recording: " + p));
+    }
     _out.push_back(out);
     _created.push_back(p);
   }
@@ -194,7 +196,7 @@ bool RecFile::put(Out &o, const void *data, size_t n) {
 }
 
 bool RecFile::write(const uint8_t *bank) {
-  if (_out.empty() || !_error.empty())
+  if (!is_open() || !_error.empty())
     return false;
   const size_t n = _o.bank_samples;
   bool ok;

@@ -108,7 +108,10 @@ public:
   RecInfo info() const;
   bool failed() const { return _failed; }
   uint64_t dropped() const { return _dropped; }
-  uint64_t queued() const { return _put - _got; } // banks in the ring
+  uint64_t queued() const { // banks in the ring (_got first: _put only grows, so never negative)
+    const uint64_t g = _got;
+    return _put - g;
+  }
 
 private:
   void writer();
