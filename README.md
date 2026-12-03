@@ -177,15 +177,18 @@ thread, for a stream sink). Choose the format with `--format pk48|u64|cs16|sigmf
 
 `PREFIX.json`: `format`, `layout`, `sample_rate`, `centre_hz`, `chip`, `paths`, `path`, `bank_samples`, `gain`,
 `hw`, `recorder`, `datetime`, `banks`, `samples`, `iq_bytes` (the data files' size), `error` if writing failed,
-and the tool's keys (`dma`, `channel`, `igi`, `result`). Every file is written behind (bounded writeback),
-ends on a whole sample, and is fsynced; the metadata goes through a temp file and a rename.
+and the tool's keys (`dma`, `channel`, `igi`, `result`; in a SigMF file under `wsdr:extra`). Every file is
+written behind (bounded writeback), ends on a whole sample, and is fsynced; the metadata goes through a temp
+file and a rename. The tools stream through `wsdr::Recorder`: the stream callback only copies into a 128 MiB
+ring. A disk that falls a whole ring behind ends the file at the first lost bank, so a recording never has
+a gap (`note` in the metadata).
 
 **pk48** ([src/pk48.h](src/pk48.h)): a 12-byte file header (`PK48`, u16 version 2, u16 word layout, u32
 words per bank; version 1 files are layout 0), then per bank a u32 header (bit 31: the bank's words follow
 unchanged; bits [30:0]: the payload's bytes) and the payload. The layout lists the word's fields: 0, the
 8812BU's four 12-bit samples (a bank with any of bits [63:48] set is stored raw); 1, the 8812CU's four
 samples plus its two flag bytes, [31:24] (receive state) and [63:56] (a constant 0x20 tag, more bits under
-AGC). Each field is cut into blocks of 32 values stored at the bit width of the block's largest: samples
+AGC). A bank that would not pack below its words' size is stored raw too. Each field is cut into blocks of 32 values stored at the bit width of the block's largest: samples
 zigzagged, flag bytes XORed with the bank's most common value (one base byte per flag field per bank).
 The payload is the base bytes, the widths as nibbles (field-major, low nibble first), then the blocks, LSB
 first, 4w bytes each.
@@ -198,7 +201,7 @@ first, 4w bytes each.
 
 `--rate N` selects fs = 80 MHz >> N: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 and 0 = 80 MS/s (gapped
 only). `--channel` is the primary 20 MHz channel, so the centre is ch+2 at 40 MHz width and ch+6 at
-80 MHz (from any primary, measured). Each tool's source header documents its subcommands and
+80 MHz (from any primary, measured; `Receiver::centre_of_primary`). Each tool's source header documents its subcommands and
 options: [src/wsdr_probe.cpp](src/wsdr_probe.cpp), [src/wsdr_cu.cpp](src/wsdr_cu.cpp),
 [src/wsdr_tcp.cpp](src/wsdr_tcp.cpp) and [src/soapy/SoapyWsdr.cpp](src/soapy/SoapyWsdr.cpp).
 

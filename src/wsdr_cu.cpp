@@ -655,23 +655,25 @@ int cmd_stream(Session &s, const Args &a) {
   // gapped: run for the wall time (banks arrive at the shipping rate, not at fs)
   const uint64_t want = a.gapped ? UINT64_MAX : static_cast<uint64_t>(a.seconds * st.fs() / Stream8822c::kBankSamples + 0.5);
   const auto t_start = std::chrono::steady_clock::now();
-  const bool pb = a.path == "b", both = a.path == "ab";
-  RecFile rec; // src/recording.h, written on this callback (the deep queue absorbs a slow write)
+  Recorder rec; // src/recording.h: the callback only copies each bank into its ring
   if (!a.out.empty()) {
     RecOpts ro;
     ro.format = a.format;
     ro.prefix = a.out;
-    ro.path = both ? 2 : pb ? 1 : 0;
+    if (!rec_path_parse(a.path, ro.path)) {
+      std::fprintf(stderr, "stream: --path is a, b or ab\n");
+      return 1;
+    }
     ro.cu = true;
     ro.paths = 2;
     ro.bank_samples = Stream8822c::kBankSamples;
     ro.fs = st.fs();
-    ro.centre_hz = Receiver::centre_of(a.open.channel + (a.open.bw == 80 ? 6 : a.open.bw == 40 ? 2 : 0));
+    ro.centre_hz = Receiver::centre_of(Receiver::centre_of_primary(a.open.channel, a.open.bw, a.open.offset));
     ro.gain = a.igi >= 0 ? "IGI " + std::to_string(a.igi) : "AGC";
     ro.hw = s.chip();
     ro.recorder = "wsdr_cu stream";
     try {
-      rec.open(ro);
+      rec.start(ro);
     } catch (const std::exception &e) {
       std::fprintf(stderr, "stream: %s\n", e.what());
       return 1;
@@ -693,8 +695,8 @@ int cmd_stream(Session &s, const Args &a) {
         }
         ea2 += acc;
         eb2 += accb;
-        if (rec.is_open() && !rec.write(bank))
-          return false;
+        if (!a.out.empty() && !rec.push(bank, Stream8822c::kBankBytes))
+          return false; // the disk fell behind by the whole ring, or a write failed
         if (++n % every == 0) {
           std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms_a\":%.1f,\"rms_b\":%.1f,"
                       "\"late_us\":%.1f,\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d}\n",
@@ -709,7 +711,7 @@ int cmd_stream(Session &s, const Args &a) {
       },
       &g_stop);
   const double secs = ss.banks * Stream8822c::kBankSamples / st.fs();
-  const bool ok = rec.error().empty() && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 && (a.gapped ? ss.banks > 0 : ss.banks >= want);
+  const bool ok = !rec.failed() && !rec.dropped() && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 && (a.gapped ? ss.banks > 0 : ss.banks >= want);
   const double ns = n ? double(n) * Stream8822c::kBankSamples : 1;
   char summary[1024];
   std::snprintf(summary, sizeof summary,
@@ -724,11 +726,11 @@ int cmd_stream(Session &s, const Args &a) {
                 ss.late_max_us, ss.ship_max_us, ss.end_max_us, st.period_us() - c.guard_us, std::sqrt(ea2 / ns),
                 std::sqrt(eb2 / ns), ss.error.c_str());
   std::printf("%s\n", summary);
-  if (!rec.error().empty())
-    std::fprintf(stderr, "stream: writing %s failed: %s\n", a.out.c_str(), rec.error().c_str());
-  if (rec.is_open() && !rec.close("\"channel\":" + std::to_string(a.open.channel) + ",\"igi\":" + std::to_string(a.igi) +
-                                   ",\"result\":" + summary)) {
-    std::fprintf(stderr, "stream: finishing %s failed: %s\n", a.out.c_str(), rec.error().c_str());
+  if (rec.dropped() && !rec.failed())
+    std::fprintf(stderr, "stream: the disk fell behind: the file ends at the first lost bank\n");
+  if (!rec.stop("\"channel\":" + std::to_string(a.open.channel) + ",\"igi\":" + std::to_string(a.igi) +
+                ",\"result\":" + summary)) {
+    std::fprintf(stderr, "stream: writing %s failed: %s\n", a.out.c_str(), rec.info().error.c_str());
     return 1;
   }
   std::printf("{\"ev\":\"stream.done\",\"alive\":%d}\n", s.reg().alive() ? 1 : 0);

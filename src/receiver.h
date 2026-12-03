@@ -184,6 +184,7 @@ public:
   };
   static int channel_for(double freq, int width);
   static Primary primary_for(int centre, int width);
+  static int centre_of_primary(int channel, int width, int offset); // primary_for's inverse
   static double centre_of(int centre); // Hz
   static int igi_for(double db, bool cu);
   static double gain_step(bool cu) { return cu ? 1.0 : 0.95; }

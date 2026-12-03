@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Offline checks of src/recording.h (no adapter): every format, both chips' words, read back and compared
 // with what went in; the Recorder's ring and its accounting. Exit 0 = all pass.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -9,9 +10,11 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include "pk48.h"
+#include "receiver.h"
 #include "recording.h"
 #include "stream88xx.h"
 #include "stream_cu.h"
@@ -55,7 +58,7 @@ std::string slurp(const std::string &p) {
   return ss.str();
 }
 
-RecOpts opts(const std::string &prefix, RecFormat f, bool cu, int path = 0) {
+RecOpts opts(const std::string &prefix, RecFormat f, bool cu, RecPath path = RecPath::a) {
   RecOpts o;
   o.format = f;
   o.prefix = prefix;
@@ -64,7 +67,7 @@ RecOpts opts(const std::string &prefix, RecFormat f, bool cu, int path = 0) {
   o.paths = 2;
   o.fs = 40e6;
   o.centre_hz = 5190e6;
-  o.gain_db = 30;
+  o.gain = "30 dB";
   o.hw = cu ? "RTL8822C \"test\"" : "RTL8822B";
   o.recorder = "recording_test";
   return o;
@@ -94,9 +97,14 @@ std::vector<uint64_t> words_of(const std::string &path, RecFormat f) {
 
 void test_files(const fs::path &dir, bool cu) {
   const char *chip = cu ? "RTL8822C" : "RTL8822B";
-  const std::vector<uint64_t> w = banks(5, cu, cu ? 7 : 3);
+  std::vector<uint64_t> w = banks(5, cu, cu ? 7 : 3);
+  uint32_t r = 5;
+  for (size_t i = 0; i < kN; i++) { // bank 3: words unlike the layout (they cannot pack: stored raw)
+    r = r * 1664525u + 1013904223u;
+    w[3 * kN + i] = uint64_t(r) << 32 ^ r * 2654435761u;
+  }
   for (RecFormat f : {RecFormat::pk48, RecFormat::u64, RecFormat::cs16, RecFormat::sigmf}) {
-    const int path = f == RecFormat::cs16 ? 2 : f == RecFormat::sigmf ? 1 : 0;
+    const RecPath path = f == RecFormat::cs16 ? RecPath::ab : f == RecFormat::sigmf ? RecPath::b : RecPath::a;
     const std::string prefix = (dir / (std::string(chip) + "-" + rec_format_name(f))).string();
     RecFile r;
     r.open(opts(prefix, f, cu, path));
@@ -132,24 +140,33 @@ void test_files(const fs::path &dir, bool cu) {
 
 void test_recorder(const fs::path &dir) {
   const std::vector<uint64_t> w = banks(40, false, 11);
+  const auto bank = [&](size_t b) { return reinterpret_cast<const uint8_t *>(w.data() + b * kN); };
   Recorder rec(8);
-  const std::string path = rec.start(opts((dir / "async").string(), RecFormat::pk48, false));
-  size_t pushed = 0;
+  std::string path = rec.start(opts((dir / "async").string(), RecFormat::pk48, false));
+  bool pushed = true;
   for (size_t b = 0; b < 40; b++) {
-    // a full ring drops the bank: wait for room here so the file must hold all of them
-    while (!rec.push(reinterpret_cast<const uint8_t *>(w.data() + b * kN), 8 * kN))
-      ;
-    pushed++;
+    while (rec.queued() == 8) // (a full ring would end the file: wait for room)
+      std::this_thread::yield();
+    pushed = pushed && rec.push(bank(b), 8 * kN);
   }
-  const uint64_t dropped_full = rec.dropped();
-  check("Recorder: wrong-size bank refused", !rec.push(reinterpret_cast<const uint8_t *>(w.data()), 100));
+  check("Recorder: wrong-size bank refused, not counted", !rec.push(bank(0), 100) && !rec.dropped());
+  check("Recorder: stop", rec.stop());
+  RecInfo ri = rec.info();
+  check("Recorder: 40 banks through an 8-bank ring",
+        pushed && words_of(path, RecFormat::pk48) == w && ri.samples == 40 * kN && !ri.active && ri.error.empty() && !ri.dropped);
+  check("Recorder: push after stop refused", !rec.push(bank(0), 8 * kN));
+  // overflow: the first lost bank ends the file there (no gap); every later push is dropped and counted
+  path = rec.start(opts((dir / "full").string(), RecFormat::pk48, false));
+  size_t accepted = 0;
+  for (size_t b = 0; b < 40; b++)
+    accepted += rec.push(bank(b), 8 * kN);
   rec.stop();
-  const RecInfo ri = rec.info();
+  ri = rec.info();
   const std::vector<uint64_t> back = words_of(path, RecFormat::pk48);
-  check("Recorder: 40 banks through an 8-bank ring", back == w && ri.samples == 40 * kN && !ri.active && ri.error.empty(),
-        std::to_string(dropped_full) + " pushes refused while full, then retried");
-  check("Recorder: refused pushes counted", ri.dropped == dropped_full + 1);
-  check("Recorder: push after stop refused", !rec.push(reinterpret_cast<const uint8_t *>(w.data()), 8 * kN));
+  check("Recorder: overflow ends the file at the first lost bank",
+        accepted < 40 && back.size() == accepted * kN && std::equal(back.begin(), back.end(), w.begin()) &&
+            ri.dropped == 40 - accepted && ri.error.empty() && slurp((dir / "full.json").string()).find("first lost bank") != std::string::npos,
+        std::to_string(accepted) + " banks in the file");
   // exclusive: a second recording at the same prefix fails with EEXIST and leaves the first intact
   RecOpts o = opts((dir / "async").string(), RecFormat::pk48, false);
   o.exclusive = true;
@@ -159,7 +176,32 @@ void test_recorder(const fs::path &dir) {
   } catch (const std::system_error &e) {
     eexist = e.code() == std::errc::file_exists;
   }
-  check("exclusive start refuses an existing file", eexist && words_of(path, RecFormat::pk48) == w);
+  check("exclusive start refuses an existing file", eexist && words_of((dir / "async.pk48").string(), RecFormat::pk48) == w);
+  // a failed open leaves nothing: cs16 A+B with only PREFIX-b.cs16 in the way
+  const fs::path pre = dir / "clash";
+  std::ofstream(pre.string() + "-b.cs16") << "x";
+  o = opts(pre.string(), RecFormat::cs16, false, RecPath::ab);
+  o.paths = 2;
+  o.exclusive = true;
+  RecFile f;
+  eexist = false;
+  try {
+    f.open(o);
+  } catch (const std::system_error &e) {
+    eexist = e.code() == std::errc::file_exists;
+  }
+  check("failed open removes what it created",
+        eexist && !fs::exists(pre.string() + ".cs16") && !fs::exists(pre.string() + ".json") && !f.is_open());
+}
+
+void test_centre() {
+  bool ok = true;
+  for (int width : {20, 40, 80})
+    for (int centre : {1, 3, 5, 7, 9, 11, 13, 38, 42, 102, 155, 171}) {
+      const Receiver::Primary p = Receiver::primary_for(centre, width);
+      ok = ok && Receiver::centre_of_primary(p.channel, width, p.offset) == centre;
+    }
+  check("centre_of_primary inverts primary_for", ok);
 }
 
 } // namespace
@@ -175,6 +217,7 @@ int main() {
   test_files(dir, false);
   test_files(dir, true);
   test_recorder(dir);
+  test_centre();
   std::error_code ec;
   fs::remove_all(dir, ec);
   return fails ? 1 : 0;

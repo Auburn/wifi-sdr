@@ -38,7 +38,7 @@
 //       0.4 s behind ends the run). --gapped: one bank per round, banks not contiguous; also runs at
 //       --rate 0 (80 MS/s). The printed rms is path A. --raw: PREFIX.pk48, the LA words packed losslessly
 //       (src/pk48.h, every path in the word, README "Recording format"), instead of the .cs16 files;
-//       --raw-u64: PREFIX.u64, the words as shipped (the printed rms is then 0); --format sigmf: the
+//       --raw-u64: PREFIX.u64, the words as shipped; --format sigmf: the
 //       --path (a or b) as SigMF ci16 (PREFIX.sigmf-data + .sigmf-meta).
 //   wsdr_probe pack IN.u64 OUT.pk48 [cu] | unpack IN.pk48 OUT.u64
 //       Convert between the two raw formats (no adapter); unpack checks every bank. cu: the words are an
@@ -956,91 +956,40 @@ int cmd_stream(Session &s, const Args &a) {
     throw std::runtime_error("80 MS/s (--rate 0) cannot stream: add --gapped");
   const uint64_t want = a.gapped ? UINT64_MAX : static_cast<uint64_t>(a.seconds * st.fs() / Stream8822b::kBankSamples + 0.5);
   const auto t_start = std::chrono::steady_clock::now();
-  if (a.path != "a" && a.path != "b" && a.path != "ab")
+  RecPath path;
+  if (!rec_path_parse(a.path, path))
     throw std::runtime_error("--path is a, b or ab");
-  const bool want_b = a.path != "a";
-  if (want_b && c.la.dma_type != 4 && c.la.dma_type != 5) // other formats carry no path B in [47:24]
+  if (path != RecPath::a && c.la.dma_type != 4 && c.la.dma_type != 5) // other formats carry no path B in [47:24]
     throw std::runtime_error("--path b|ab needs --dma 4 or 5 (path B in bits [47:24])");
-  const bool raw = a.format == RecFormat::pk48 || a.format == RecFormat::u64;
-  if (raw && a.out.empty())
-    throw std::runtime_error("--raw needs --out");
   // src/recording.h: PREFIX.cs16 (A, or B alone) + PREFIX-b.cs16 with --path ab; --raw: PREFIX.pk48 (every
-  // path in the word; --raw-u64: PREFIX.u64); --format sigmf: one path as SigMF; and the metadata
-  RecFile rec;
+  // path in the word; --raw-u64: PREFIX.u64); --format sigmf: one path as SigMF; and the metadata.
+  // The USB callback only copies each bank into the Recorder's ring; its writer thread writes them. A file
+  // write can sleep for a long time (the kernel throttles a process with much dirty data,
+  // balance_dirty_pages), and the callback has the chip's deadline: writing from it missed the deadline in
+  // 4 of 4 3-s runs of path A alone (2026-10-27).
+  Recorder rec;
   if (!a.out.empty()) {
     RecOpts ro;
     ro.format = a.format;
     ro.prefix = a.out;
-    ro.path = a.path == "ab" ? 2 : a.path == "b" ? 1 : 0;
+    ro.path = path;
     ro.paths = c.la.dma_type == 4 || c.la.dma_type == 5 ? 2 : 1;
     ro.bank_samples = Stream8822b::kBankSamples;
     ro.fs = st.fs();
-    // --channel is the primary: the centre channel is 2 (6) above it at 40 (80) MHz width
-    ro.centre_hz = Receiver::centre_of(a.open.channel + (a.open.bw == 80 ? 6 : a.open.bw == 40 ? 2 : 0));
+    ro.centre_hz = Receiver::centre_of(Receiver::centre_of_primary(a.open.channel, a.open.bw, a.open.offset));
     ro.gain = a.la.igi >= 0 ? "IGI " + std::to_string(a.la.igi) : "AGC";
     ro.hw = s.chip();
     ro.recorder = "wsdr_probe stream";
     try {
-      rec.open(ro);
+      rec.start(ro);
     } catch (const std::exception &e) {
       std::fprintf(stderr, "stream: %s\n", e.what());
       return 1;
     }
   }
   std::signal(SIGINT, [](int) { g_stop = true; });
-  // The USB callback only copies each bank into a ring of preallocated buffers; a writer thread
-  // unpacks and writes them. A file write can sleep for a long time (the kernel throttles a process
-  // with much dirty data, balance_dirty_pages), and the callback has the chip's deadline: writing from
-  // it missed the deadline in 4 of 4 3-s runs of path A alone (2026-10-27). Zeroed up front, so the
-  // ring never page-faults in the callback.
-  constexpr uint64_t kRing = 2048; // banks: 128 MiB, ~0.4 s at 40 MS/s
-  constexpr size_t kB = Stream8822b::kBankBytes;
-  std::vector<uint8_t> ring(kRing * kB);
-  std::vector<BankInfo> infos(kRing);
-  std::atomic<uint64_t> put{0}, got{0};
-  std::atomic<bool> done{false}, overflow{false};
   const uint64_t every = a.gapped ? 250 : std::max<uint64_t>(1, static_cast<uint64_t>(st.fs() / Stream8822b::kBankSamples));
   double e2 = 0;
-  std::atomic<bool> wrote{true};
-  std::thread writer([&] {
-    for (uint64_t k = 0;; k++) {
-      uint64_t p;
-      while ((p = put.load(std::memory_order_acquire)) == k) { // (polled: a wait could miss the end)
-        if (done.load(std::memory_order_acquire) && put.load(std::memory_order_acquire) == k)
-          return;
-        std::this_thread::sleep_for(std::chrono::microseconds(200));
-      }
-      const uint8_t *bank = ring.data() + (k % kRing) * kB;
-      const BankInfo &bi = infos[k % kRing];
-      double acc = 0;
-      for (size_t i = 0; i < Stream8822b::kBankSamples && !raw; i++) {
-        uint64_t w;
-        std::memcpy(&w, bank + 8 * i, 8);
-        const int I = la_i(w), Q = la_q(w);
-        acc += double(I) * I + double(Q) * Q;
-      }
-      e2 += acc;
-      if (wrote && rec.is_open() && !rec.write(bank))
-        wrote = false; // (the callback sees it and ends the run)
-      if ((k + 1) % every == 0) {
-        std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms\":%.1f,\"late_us\":%.1f,"
-                    "\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d,\"queued\":%llu}\n",
-                    static_cast<unsigned long long>(k + 1), bi.seq, std::sqrt(acc / Stream8822b::kBankSamples),
-                    bi.late_us, bi.ship_us, bi.end_us, bi.stale ? 1 : 0, static_cast<unsigned long long>(p - k));
-        std::fflush(stdout);
-      }
-      got.store(k + 1, std::memory_order_release);
-    }
-  });
-  struct Join { // the writer ends and is joined on every way out (an exception too)
-    std::atomic<bool> &done;
-    std::thread &t;
-    ~Join() {
-      done = true;
-      if (t.joinable())
-        t.join();
-    }
-  } join{done, writer};
   uint64_t n = 0;
   // Spike: IGI rewritten between banks, on the thread that reaps the stream (no restart).
   struct Hop { uint64_t bank; int igi; double us; uint32_t c50, e50, pre, r838; };
@@ -1137,33 +1086,36 @@ int cmd_stream(Session &s, const Args &a) {
           hops.push_back({n, igi, us, hr.r32(0x0C50), hr.r32(0x0E50), pre, r838});
         }
       hopped:
-        if (n - got.load(std::memory_order_acquire) >= kRing) { // the writer fell behind by 0.4 s
-          overflow = true;
-          return false;
+        double acc = 0;
+        for (size_t i = 0; i < Stream8822b::kBankSamples; i++) {
+          uint64_t w;
+          std::memcpy(&w, bank + 8 * i, 8);
+          const int I = la_i(w), Q = la_q(w);
+          acc += double(I) * I + double(Q) * Q;
         }
-        std::memcpy(ring.data() + (n % kRing) * kB, bank, kB);
-        infos[n % kRing] = bi;
-        put.store(++n, std::memory_order_release);
-        if (!wrote.load(std::memory_order_relaxed))
-          return false;
+        e2 += acc;
+        if (!a.out.empty() && !rec.push(bank, Stream8822b::kBankBytes))
+          return false; // the disk fell behind by the whole ring (~0.4 s at 40 MS/s), or a write failed
+        if (++n % every == 0) {
+          std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms\":%.1f,\"late_us\":%.1f,"
+                      "\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d,\"queued\":%llu}\n",
+                      static_cast<unsigned long long>(n), bi.seq, std::sqrt(acc / Stream8822b::kBankSamples),
+                      bi.late_us, bi.ship_us, bi.end_us, bi.stale ? 1 : 0, static_cast<unsigned long long>(rec.queued()));
+          std::fflush(stdout);
+        }
         if (a.gapped)
           return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() < a.seconds;
         return n < want;
       },
       &g_stop);
-  done = true;
-  writer.join(); // (before e2, wrote and the files are used)
   for (const Hop &h : hops)
     std::printf("{\"ev\":\"stream.hop\",\"bank\":%llu,\"sample\":%llu,\"igi\":%d,\"write_us\":%.0f,\"pre\":\"%08x\",\"c50\":\"%08x\",\"e50\":\"%08x\",\"r838\":\"%08x\"}\n",
                 static_cast<unsigned long long>(h.bank), static_cast<unsigned long long>(h.bank * Stream8822b::kBankSamples),
                 h.igi, h.us, h.pre, h.c50, h.e50, h.r838);
-  if (overflow)
-    std::fprintf(stderr, "stream: the writer fell behind (%llu banks queued): the disk cannot keep up\n",
-                 static_cast<unsigned long long>(kRing));
-  if (!wrote)
-    std::fprintf(stderr, "stream: writing %s failed: %s\n", a.out.c_str(), rec.error().c_str());
+  if (rec.dropped() && !rec.failed())
+    std::fprintf(stderr, "stream: the disk fell behind: the file ends at the first lost bank\n");
   const double secs = ss.banks * Stream8822b::kBankSamples / st.fs();
-  const bool ok = wrote && !overflow && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 &&
+  const bool ok = !rec.failed() && !rec.dropped() && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 &&
                   (a.gapped ? ss.banks > 0 : ss.banks >= want);
   char summary[1024];
   std::snprintf(summary, sizeof summary,
@@ -1178,9 +1130,9 @@ int cmd_stream(Session &s, const Args &a) {
                 ss.pattern_bad, ss.late_max_us, ss.ship_max_us, ss.end_max_us, st.period_us() - c.guard_us,
                 n ? std::sqrt(e2 / (n * Stream8822b::kBankSamples)) : 0.0, ss.error.c_str());
   std::printf("%s\n", summary);
-  if (rec.is_open() && !rec.close("\"dma\":" + std::to_string(c.la.dma_type) + ",\"channel\":" + std::to_string(a.open.channel) +
-                                   ",\"igi\":" + std::to_string(a.la.igi) + ",\"result\":" + summary)) {
-    std::fprintf(stderr, "stream: finishing %s failed: %s\n", a.out.c_str(), rec.error().c_str());
+  if (!rec.stop("\"dma\":" + std::to_string(c.la.dma_type) + ",\"channel\":" + std::to_string(a.open.channel) +
+                ",\"igi\":" + std::to_string(a.la.igi) + ",\"result\":" + summary)) {
+    std::fprintf(stderr, "stream: writing %s failed: %s\n", a.out.c_str(), rec.info().error.c_str());
     return 1;
   }
   std::printf("{\"ev\":\"stream.done\",\"alive\":%d}\n", s.reg().alive() ? 1 : 0);

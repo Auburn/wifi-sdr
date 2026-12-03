@@ -18,6 +18,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -28,18 +29,19 @@ namespace wsdr {
 enum class RecFormat { pk48, u64, cs16, sigmf };
 const char *rec_format_name(RecFormat f);
 bool rec_format_parse(const std::string &s, RecFormat &f);
+enum class RecPath { a, b, ab }; // cs16 / sigmf: the path(s) written; ab: cs16 only
+bool rec_path_parse(const std::string &s, RecPath &p); // "a", "b", "ab"
 
 struct RecOpts {
   RecFormat format = RecFormat::pk48;
   std::string prefix;      // files at PREFIX.<ext>
   bool exclusive = false;  // fail with EEXIST (std::system_error) instead of replacing a data file
-  int path = 0;            // cs16 / sigmf: 0 = path A, 1 = path B; 2 = both (cs16 only)
+  RecPath path = RecPath::a;
   bool cu = false;         // RTL8822C words (path B at [55:32]); else RTL8822B (with dma 4/5 at [47:24])
   int paths = 1;           // paths the words carry
   size_t bank_samples = 8192;
   double fs = 0, centre_hz = 0;
-  double gain_db = -1;     // < 0: AGC
-  std::string gain;        // the gain as text, instead of gain_db's (a tool's register setting)
+  std::string gain = "AGC"; // as text: "AGC", "30 dB", "IGI 40"
   std::string hw;          // the adapter, as the program describes it
   std::string recorder;    // the program writing it
 };
@@ -55,10 +57,11 @@ public:
   // One bank (bank_samples LA words). false once a write has failed (error() says why).
   bool write(const uint8_t *bank);
   // Finish the files and write the metadata; `extra` is more JSON members ("\"k\":v,...") for PREFIX.json,
-  // or for the SigMF global object. false if anything failed. No-op when not open.
+  // (SigMF: in the global object as "wsdr:extra"). false if anything failed. No-op when not open.
   bool close(const std::string &extra = "");
-  bool is_open() const { return !_out.empty(); }
+  bool is_open() const { return !_out.empty() && _out[0].fd >= 0; }
 
+  const RecOpts &opts() const { return _o; }
   std::string data_path() const; // PREFIX + the format's data extension
   uint64_t banks() const { return _banks; }
   uint64_t bytes() const;        // in the data files (after close(): what they ended with)
@@ -71,12 +74,14 @@ private:
   };
   bool put(Out &o, const void *p, size_t n);
   bool write_meta(bool final, const std::string &extra);
+  [[noreturn]] void abandon(const std::exception &e); // open() failed: remove what it created, rethrow
 
   RecOpts _o;
   std::string _datetime, _error;
   std::vector<Out> _out;
   std::vector<uint8_t> _buf;
-  uint64_t _banks = 0, _closed_bytes = 0;
+  std::vector<std::string> _created;
+  uint64_t _banks = 0;
 };
 
 struct RecInfo {
@@ -84,7 +89,7 @@ struct RecInfo {
   std::string path;      // data file
   uint64_t samples = 0;  // per path, in the file
   uint64_t bytes = 0;
-  uint64_t dropped = 0;  // banks not written (the ring was full, or after a write failure)
+  uint64_t dropped = 0;  // banks not written: the ring was full (the file ends at the first), or a write failed
   std::string error;
 };
 
@@ -94,14 +99,16 @@ public:
   ~Recorder() { stop(); }
   // Returns the data file's path. Throws as RecFile::open does.
   std::string start(const RecOpts &o);
-  // From one producer thread at a time: copies the bank into the ring. false: not recording, failed, or the
-  // ring is full (the bank is dropped and counted).
+  // From one producer thread at a time: copies the bank into the ring. false: not recording, a wrong-size
+  // bank, or a bank dropped (and counted): the ring was full, or a write had failed. The first drop ends
+  // the file there, so it never has a gap: every later push is dropped too.
   bool push(const uint8_t *bank, size_t bytes);
-  // Drains the ring, closes the file. `extra` as RecFile::close. true if a recording was running.
+  // Drains the ring, closes the file. `extra` as RecFile::close. false if a write or the close failed.
   bool stop(const std::string &extra = "");
   RecInfo info() const;
   bool failed() const { return _failed; }
   uint64_t dropped() const { return _dropped; }
+  uint64_t queued() const { return _put - _got; } // banks in the ring
 
 private:
   void writer();
@@ -110,14 +117,12 @@ private:
   size_t _bank_bytes = 0;
   std::vector<uint8_t> _ring;
   std::atomic<uint64_t> _put{0}, _got{0}, _dropped{0}, _samples{0}, _bytes{0};
-  std::atomic<bool> _active{false}, _failed{false}, _quit{false};
+  std::atomic<bool> _active{false}, _failed{false}, _quit{false}, _full{false};
   std::atomic<int> _pushers{0}; // push() calls in flight (stop() waits for them before the ring goes)
-  RecFormat _format = RecFormat::pk48;
   std::thread _t;
   RecFile _f;
   mutable std::mutex _m; // _path, _error
   std::string _path, _error;
-  uint64_t _samples_per_bank = 0;
 };
 
 } // namespace wsdr

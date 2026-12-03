@@ -381,3 +381,9 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   8822B layout stored every CU bank raw. pk48 version 2 adds a word layout to the file header; layout 1
   packs the CU's flag bytes XORed with each bank's most common value: 2.4x fixed gain, 1.7x AGC.
 - `recording_test` (offline) and live runs on both adapters, receive only.
+- Merge gate on #32 (three reviewers): a layout-1 bank of words unlike the 8822C's packed past
+  `max_bytes` (heap overflow; `pack ... cu` on random words segfaulted): the encoder now sizes the bank
+  from its widths first and stores it raw at >= 8n bytes. Recorder ends the file at the first dropped bank
+  (it had kept going, leaving gaps); a failed open removes what it created; SigMF extras go under
+  `wsdr:extra`. wsdr_probe and wsdr_cu stream through Recorder (wsdr_probe's own ring removed; wsdr_cu no
+  longer writes on the USB callback).

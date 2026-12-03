@@ -114,7 +114,7 @@ class Pk48File:
         if not len(pk):
             return res
         o = offs[pk] + 4
-        if np.any(lens[pk] < nbase + nb // 2):
+        if np.any(lens[pk] < nbase + nb // 2) or np.any(lens[pk] >= 8 * ns):
             raise ValueError("pk48: a malformed bank")
         lo, hi = int(o[0]), int(o[-1]) + 8 * ns  # (one slice covering these banks; a payload is under 8n bytes)
         buf = np.zeros(hi - lo + 4, np.uint8)  # (+ the 3-byte window past a block's end)
@@ -150,7 +150,8 @@ class Pk48File:
 
 def selftest():
     """Noise, the 12-bit extremes, all-zero blocks and a bank with bits [63:48] set (stored raw, layout 0),
-    and RTL8822C words with flags (layout 1), packed by build/wsdr_probe and read back by both decoders."""
+    and RTL8822C words with flags plus a bank of random words that cannot pack (stored raw, layout 1), packed
+    by build/wsdr_probe and read back by both decoders."""
     probe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "wsdr_probe")
     rng, NS = np.random.default_rng(1), 8192
     f = rng.normal(0, 20, (6, NS, 4)).round().clip(-2048, 2047).astype(np.int64)
@@ -160,13 +161,15 @@ def selftest():
     for k in range(4):
         w |= (f[..., k] & 0xFFF).astype(np.uint64) << np.uint64(12 * k)
     w[3, 7] |= np.uint64(1) << np.uint64(60)
-    cu = w & np.uint64(0xFFF000FFFFFF) | (w >> np.uint64(24) & np.uint64(0xFFF)) << np.uint64(44)  # (B I, B Q)
-    cu = (cu & ~np.uint64(0xFF000000FF000000)) | np.uint64(0x20 << 56)  # the 0x20 tag in every word
+    cu = np.uint64(0x20 << 56) | w & np.uint64(0xFFFFFF)  # the 0x20 tag in every word, path A
+    for k, shift in ((2, 44), (3, 32)):                      # path B I, Q
+        cu |= (f[..., k] & 0xFFF).astype(np.uint64) << np.uint64(shift)
     cu[2, 4000:4100] |= np.uint64(0x83 << 24) | np.uint64(0xC0 << 56)   # flags during a "frame"
     cu[4, :] ^= np.uint64(0xA0 << 56)                                     # another base for a whole bank
+    cu[5] = rng.integers(0, 1 << 64, NS, dtype=np.uint64, endpoint=False)  # words unlike the layout
     ok, ratios = [], []
     with tempfile.TemporaryDirectory() as d:
-        for name, words, extra, raw in (("b", w, [], [0, 0, 0, 1, 0, 0]), ("c", cu, ["cu"], [0] * 6)):
+        for name, words, extra, raw in (("b", w, [], [0, 0, 0, 1, 0, 0]), ("c", cu, ["cu"], [0] * 5 + [1])):
             words.astype("<u8").tofile(os.path.join(d, name + ".u64"))
             out = subprocess.run([probe, "pack", os.path.join(d, name + ".u64"), os.path.join(d, name + ".pk48")] + extra,
                                  capture_output=True, text=True, check=True).stdout
@@ -190,7 +193,8 @@ def main():
     prefix = sys.argv[1].removesuffix(".pk48")
     p = Pk48File(prefix + ".pk48")
     with open(prefix + ".json") as fp:
-        has_b = p.layout == 1 or json.load(fp).get("paths", 1) > 1
+        meta = json.load(fp)  # (recordings before "paths": the 8812BU's dma 4/5 carry path B)
+        has_b = p.layout == 1 or meta.get("paths", 2 if meta.get("dma") in (4, 5) else 1) > 1
     e2 = np.zeros(4)
     for s in range(0, p.n, 1 << 22):
         w = p.words(s, min(1 << 22, p.n - s))

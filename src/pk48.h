@@ -16,7 +16,8 @@
 //
 // File: a 12-byte header ("PK48", u16 version 2, u16 layout, u32 words per bank; version 1 is layout 0),
 // then the banks. Per bank: u32 header, bit 31 = raw (the 8*n bytes of words follow unchanged), bits
-// [30:0] = the payload's length. Packed payload: one base byte per flag field, the nfields*n/32 widths as
+// [30:0] = the payload's length. A bank that would not pack below 8*n bytes is stored raw, so a packed
+// payload is always under 8*n bytes. Packed payload: one base byte per flag field, the nfields*n/32 widths as
 // nibbles (field-major, block order, low nibble first), then the blocks in the same order.
 // Little-endian throughout (the host's).
 #pragma once
@@ -41,6 +42,12 @@ struct Layout {
   int nfields;
   Field f[6];
   uint64_t spare; // bits no field covers: a bank with any of them set is stored raw
+  constexpr size_t nflags() const { // base bytes per packed bank
+    size_t k = 0;
+    for (int i = 0; i < nfields; i++)
+      k += f[i].flags;
+    return k;
+  }
 };
 constexpr Layout kLayouts[] = {
     {4, {{0, 12, false}, {12, 12, false}, {24, 12, false}, {36, 12, false}}, 0xFFFF000000000000ull},
@@ -84,8 +91,15 @@ inline uint32_t unzig(uint32_t z, int bits) {
   return ((z >> 1) ^ (z & 1 ? m : 0)) & m;
 }
 
+inline size_t store_raw(const uint8_t *in, size_t n, uint8_t *out) {
+  const uint32_t h = kRaw | static_cast<uint32_t>(8 * n);
+  std::memcpy(out, &h, 4);
+  std::memcpy(out + 4, in, 8 * n);
+  return 4 + 8 * n;
+}
+
 // n words (a multiple of 32) at `in` -> bank header + payload at `out` (max_bytes(n)); returns the bytes.
-inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout = 0) {
+inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout) {
   const Layout &L = kLayouts[layout];
   thread_local std::vector<uint16_t> zs;
   thread_local std::vector<uint64_t> ws;
@@ -95,13 +109,9 @@ inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout 
   uint64_t spare = 0;
   for (size_t i = 0; i < n; i++)
     spare |= ws[i] & L.spare;
-  if (spare) {
-    const uint32_t h = kRaw | static_cast<uint32_t>(8 * n);
-    std::memcpy(out, &h, 4);
-    std::memcpy(out + 4, in, 8 * n);
-    return 4 + 8 * n;
-  }
-  uint8_t *p = out + 4;
+  if (spare)
+    return store_raw(in, n, out);
+  uint8_t bases[6], *pb = bases;
   for (int f = 0; f < L.nfields; f++) {
     const Field &F = L.f[f];
     const uint32_t m = (1u << F.bits) - 1;
@@ -114,7 +124,7 @@ inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout 
       for (int v = 1; v < 256; v++)
         if (hist[v] > hist[base])
           base = static_cast<uint8_t>(v);
-      *p++ = base;
+      *pb++ = base;
       for (size_t i = 0; i < n; i++)
         z[i] = static_cast<uint16_t>(((ws[i] >> F.shift) & m) ^ base);
     } else {
@@ -122,10 +132,11 @@ inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout 
         z[i] = static_cast<uint16_t>(zig(static_cast<uint32_t>(ws[i] >> F.shift) & m, F.bits));
     }
   }
-  const size_t nb = L.nfields * n / kBlock;
-  uint8_t *wid = p;
-  p += nb / 2;
+  // the widths first: a bank that would not pack below 8n bytes (words unlike the layout's) is stored raw
+  const size_t nb = L.nfields * n / kBlock, nbase = L.nflags();
+  uint8_t *p = out + 4, *wid = p + nbase;
   std::memset(wid, 0, nb / 2);
+  size_t len = nbase + nb / 2;
   for (size_t b = 0; b < nb; b++) {
     const uint16_t *z = zs.data() + b * kBlock;
     uint32_t o = 0;
@@ -133,6 +144,15 @@ inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout 
       o |= z[j];
     const int w = o ? 32 - __builtin_clz(o) : 0;
     wid[b / 2] |= static_cast<uint8_t>(w << (4 * (b & 1)));
+    len += 4 * w;
+  }
+  if (len >= 8 * n)
+    return store_raw(in, n, out);
+  std::memcpy(p, bases, nbase);
+  p = wid + nb / 2;
+  for (size_t b = 0; b < nb; b++) {
+    const uint16_t *z = zs.data() + b * kBlock;
+    const int w = (wid[b / 2] >> (4 * (b & 1))) & 15;
     uint64_t acc = 0;
     int bits = 0;
     for (size_t j = 0; j < kBlock && w; j++) {
@@ -153,7 +173,7 @@ inline size_t encode(const uint8_t *in, size_t n, uint8_t *out, uint16_t layout 
 
 // One bank: header + payload at `in` (avail bytes) -> n words at `out`. Returns the bytes consumed, 0 on a
 // malformed or truncated bank.
-inline size_t decode(const uint8_t *in, size_t avail, size_t n, uint8_t *out, uint16_t layout = 0) {
+inline size_t decode(const uint8_t *in, size_t avail, size_t n, uint8_t *out, uint16_t layout) {
   const Layout &L = kLayouts[layout];
   uint32_t h;
   if (avail < 4)
@@ -168,10 +188,8 @@ inline size_t decode(const uint8_t *in, size_t avail, size_t n, uint8_t *out, ui
     std::memcpy(out, in + 4, len);
     return 4 + len;
   }
-  size_t nbase = 0;
-  for (int f = 0; f < L.nfields; f++)
-    nbase += L.f[f].flags;
-  if (len < nbase + nb / 2)
+  const size_t nbase = L.nflags();
+  if (len < nbase + nb / 2 || len >= 8 * n)
     return 0;
   thread_local std::vector<uint16_t> zs;
   zs.resize(L.nfields * n);
