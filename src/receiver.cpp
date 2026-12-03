@@ -69,6 +69,14 @@ Receiver::Primary Receiver::primary_for(int centre, int width) {
   return centre >= 3 ? Primary{centre - 2, 2} : Primary{centre + 2, 3};
 }
 
+int Receiver::centre_of_primary(int channel, int width, int offset) {
+  if (width <= 20)
+    return channel;
+  if (width == 40)
+    return offset == 2 ? channel - 2 : channel + 2;
+  return offset == 3 ? channel - 2 : offset == 2 ? channel + 2 : channel + 6;
+}
+
 int Receiver::igi_for(double db, bool cu) {
   return std::clamp(0x50 - static_cast<int>(std::lround(db / gain_step(cu))), 0x1C, 0x50);
 }

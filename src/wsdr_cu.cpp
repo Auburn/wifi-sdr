@@ -18,7 +18,9 @@
 //   wsdr_cu stream   --pid 0xc812 [--rate 5] [--seconds 10] [--synthetic] [--igi N [--no-cca]] [--out PREFIX]
 //                    [--gapped [--bw 40]]   gapped: one bank per round (any rate; banks not contiguous)
 //       Run stream8822c.S (Stream8822c): continuous ring banks over C2H. --out writes PREFIX.cs16
-//       (path A, or --path b; --path ab adds PREFIX-b.cs16) and PREFIX.json.
+//       (path A, or --path b; --path ab adds PREFIX-b.cs16) and PREFIX.json; --raw: PREFIX.pk48, the LA
+//       words packed losslessly (both paths); --raw-u64: PREFIX.u64; --format sigmf: --path a or b as SigMF
+//       (src/recording.h, README "Recording format").
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -38,6 +40,8 @@
 #include "latime8822c.h"
 #include "logger.h"
 #include "marker8822c.h"
+#include "receiver.h"
+#include "recording.h"
 #include "session.h"
 #include "stream_cu.h"
 
@@ -78,6 +82,7 @@ struct Args {
   bool gapped = false;       // stream
   std::string out;           // stream
   std::string path = "a";    // stream --out: a | b | ab
+  RecFormat format = RecFormat::cs16; // stream --out: --raw pk48, --raw-u64 u64, --format pk48|u64|cs16|sigmf
 };
 
 std::atomic<bool> g_stop{false};
@@ -127,6 +132,9 @@ bool parse(int argc, char **argv, Args &a) {
     else if (k == "--gapped") a.gapped = true;
     else if (k == "--bw") a.open.bw = static_cast<int>(num(v()));
     else if (k == "--path") a.path = v();
+    else if (k == "--raw") a.format = RecFormat::pk48;
+    else if (k == "--raw-u64") a.format = RecFormat::u64;
+    else if (k == "--format") { if (!rec_format_parse(v(), a.format)) return false; }
     else { std::fprintf(stderr, "unknown arg %s\n", k.c_str()); return false; }
   }
   return a.open.pid != 0;
@@ -647,20 +655,31 @@ int cmd_stream(Session &s, const Args &a) {
   // gapped: run for the wall time (banks arrive at the shipping rate, not at fs)
   const uint64_t want = a.gapped ? UINT64_MAX : static_cast<uint64_t>(a.seconds * st.fs() / Stream8822c::kBankSamples + 0.5);
   const auto t_start = std::chrono::steady_clock::now();
-  FILE *f = nullptr;
-  if (!a.out.empty() && !(f = std::fopen((a.out + ".cs16").c_str(), "wb"))) {
-    std::fprintf(stderr, "stream: cannot open %s.cs16\n", a.out.c_str());
-    return 1;
-  }
-  const bool pb = a.path == "b", both = a.path == "ab";
-  FILE *fb = nullptr;
-  if (f && both && !(fb = std::fopen((a.out + "-b.cs16").c_str(), "wb"))) {
-    std::fprintf(stderr, "stream: cannot open %s-b.cs16\n", a.out.c_str());
-    std::fclose(f);
-    return 1;
+  Recorder rec; // src/recording.h: the callback only copies each bank into its ring
+  if (!a.out.empty()) {
+    RecOpts ro;
+    ro.format = a.format;
+    ro.prefix = a.out;
+    if (!rec_path_parse(a.path, ro.path)) {
+      std::fprintf(stderr, "stream: --path is a, b or ab\n");
+      return 1;
+    }
+    ro.cu = true;
+    ro.paths = 2;
+    ro.bank_samples = Stream8822c::kBankSamples;
+    ro.fs = st.fs();
+    ro.centre_hz = Receiver::centre_of(Receiver::centre_of_primary(a.open.channel, a.open.bw, a.open.offset));
+    ro.gain = a.igi >= 0 ? "IGI " + std::to_string(a.igi) : "AGC";
+    ro.hw = s.chip();
+    ro.recorder = "wsdr_cu stream";
+    try {
+      rec.start(ro);
+    } catch (const std::exception &e) {
+      std::fprintf(stderr, "stream: %s\n", e.what());
+      return 1;
+    }
   }
   std::signal(SIGINT, [](int) { g_stop = true; });
-  std::vector<int16_t> iq(2 * Stream8822c::kBankSamples), iqb(both ? iq.size() : 0);
   const uint64_t every = a.gapped ? 250 : std::max<uint64_t>(1, static_cast<uint64_t>(st.fs() / Stream8822c::kBankSamples));
   double ea2 = 0, eb2 = 0;
   uint64_t n = 0;
@@ -671,21 +690,13 @@ int cmd_stream(Session &s, const Args &a) {
           uint64_t w;
           std::memcpy(&w, bank + 8 * i, 8);
           const int I = la_i(w), Q = la_q(w), Ib = la_ib(w), Qb = la_qb(w);
-          iq[2 * i] = static_cast<int16_t>((pb ? Ib : I) * 16);
-          iq[2 * i + 1] = static_cast<int16_t>((pb ? Qb : Q) * 16);
-          if (both) {
-            iqb[2 * i] = static_cast<int16_t>(Ib * 16);
-            iqb[2 * i + 1] = static_cast<int16_t>(Qb * 16);
-          }
           acc += double(I) * I + double(Q) * Q;
           accb += double(Ib) * Ib + double(Qb) * Qb;
         }
+        if (!a.out.empty() && !rec.push(bank, Stream8822c::kBankBytes))
+          return false; // the disk fell behind by the whole ring, or a write failed
         ea2 += acc;
         eb2 += accb;
-        if (f && std::fwrite(iq.data(), 2, iq.size(), f) != iq.size())
-          return false;
-        if (fb && std::fwrite(iqb.data(), 2, iqb.size(), fb) != iqb.size())
-          return false;
         if (++n % every == 0) {
           std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms_a\":%.1f,\"rms_b\":%.1f,"
                       "\"late_us\":%.1f,\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d}\n",
@@ -699,12 +710,8 @@ int cmd_stream(Session &s, const Args &a) {
         return n < want;
       },
       &g_stop);
-  if (f)
-    std::fclose(f);
-  if (fb)
-    std::fclose(fb);
   const double secs = ss.banks * Stream8822c::kBankSamples / st.fs();
-  const bool ok = ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 && (a.gapped ? ss.banks > 0 : ss.banks >= want);
+  const bool ok = !rec.failed() && !rec.dropped() && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 && (a.gapped ? ss.banks > 0 : ss.banks >= want);
   const double ns = n ? double(n) * Stream8822c::kBankSamples : 1;
   char summary[1024];
   std::snprintf(summary, sizeof summary,
@@ -719,14 +726,13 @@ int cmd_stream(Session &s, const Args &a) {
                 ss.late_max_us, ss.ship_max_us, ss.end_max_us, st.period_us() - c.guard_us, std::sqrt(ea2 / ns),
                 std::sqrt(eb2 / ns), ss.error.c_str());
   std::printf("%s\n", summary);
-  if (!a.out.empty())
-    if (FILE *j = std::fopen((a.out + ".json").c_str(), "w")) {
-      std::fprintf(j, "{\"format\":\"cs16\",\"layout\":\"int16 I,Q interleaved, 12-bit LA value << 4\","
-                      "\"sample_rate\":%.0f,\"chip\":\"RTL8822C\",\"path\":\"%s\",\"channel\":%d,"
-                      "\"igi\":%d,\"result\":%s}\n",
-                   st.fs(), pb ? "B" : both ? "A (B in -b.cs16)" : "A", a.open.channel, a.igi, summary);
-      std::fclose(j);
-    }
+  if (rec.dropped() && !rec.failed())
+    std::fprintf(stderr, "stream: the disk fell behind: the file ends at the first lost bank\n");
+  if (!rec.stop("\"channel\":" + std::to_string(a.open.channel) + ",\"igi\":" + std::to_string(a.igi) +
+                ",\"result\":" + summary)) {
+    std::fprintf(stderr, "stream: writing %s failed: %s\n", a.out.c_str(), rec.info().error.c_str());
+    return 1;
+  }
   std::printf("{\"ev\":\"stream.done\",\"alive\":%d}\n", s.reg().alive() ? 1 : 0);
   return ok ? 0 : 1;
 }

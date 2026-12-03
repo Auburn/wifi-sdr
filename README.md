@@ -81,10 +81,12 @@ TX is out of scope. The chips have no arbitrary-IQ transmit path (see `notes/tx-
   channels (paths A and B) on both adapters.
 - **`wsdr_tcp`**: an rtl_tcp server for the 8812BU on USB 2. It resamples to any client rate.
 - **Recorders**: `wsdr_probe stream --out` (8812BU) and `wsdr_cu stream --out` (8812CU) write
-  `PREFIX.cs16` (int16 I,Q, 12-bit << 4) plus `PREFIX.json`. `wsdr_probe stream --raw` writes the LA
-  words packed losslessly instead (`PREFIX.pk48`, every path, 2.8x smaller than the words; "Recording format").
+  `PREFIX.cs16` (int16 I,Q, 12-bit << 4) plus `PREFIX.json`; `--raw` writes the LA words packed
+  losslessly instead (`PREFIX.pk48`, every path, 2.8x smaller on the 8812BU), `--format sigmf` one path
+  as SigMF. Both tools write through the library's recorder ("Recording format").
 - **`wsdrcore` library / `wsdr::Receiver`** ([src/receiver.h](src/receiver.h)): the app-facing API. It
-  opens, tunes, streams, restarts on faults and hands each bank to a sink.
+  opens, tunes, streams, restarts on faults and hands each bank to a sink. `wsdr::Recorder`
+  ([src/recording.h](src/recording.h)) records those banks in any of the formats below from a sink.
   [wsdr-studio](https://github.com/snokvist/wsdr-studio), the desktop app, consumes it as a CMake
   subproject.
 
@@ -102,7 +104,8 @@ git submodule update --init external/devourer   # pinned devourer; not --recursi
 cmake -S . -B build && cmake --build build -j
 ```
 
-This builds `wsdr_probe`, `wsdr_cu`, `wsdr_tcp`, `wsdr_rxtest`, `wsdr_usbmode` and `iqdsp_test`. To use a devourer
+This builds `wsdr_probe`, `wsdr_cu`, `wsdr_tcp`, `wsdr_rxtest`, `wsdr_usbmode`, `iqdsp_test` and `recording_test`
+(offline: every recording format, written and read back). To use a devourer
 tree other than the submodule, pass `-DDEVOURER_DIR=/path/to/devourer`.
 
 The SoapySDR module is opt-in, because it rebuilds the core as position-independent code:
@@ -160,24 +163,45 @@ sudo build/wsdr_rxtest --pid 0xb812 --freq 5190e6 --rate 1 --seconds 10 --retune
 
 ## Recording format
 
-`wsdr_probe stream --out PREFIX` writes `PREFIX.json` (the run: `format`, `layout`, `sample_rate`, `path`,
-`dma`, `channel`, `igi`, `bank_samples`, `iq_bytes`, `result`) and the samples:
+`wsdr_probe stream --out PREFIX` and `wsdr_cu stream --out PREFIX` write through
+[src/recording.h](src/recording.h) (`wsdr::RecFile`; `wsdr::Recorder` adds a preallocated ring and a writer
+thread, for a stream sink). Choose the format with `--format pk48|u64|cs16|sigmf` (`--raw` = pk48,
+`--raw-u64` = u64; cs16 by default):
 
-| File | Contents |
-|---|---|
-| `PREFIX.cs16` | path A (or B with `--path b`): int16 I, Q interleaved, the 12-bit LA value << 4 |
-| `PREFIX-b.cs16` | path B with `--path ab` |
-| `PREFIX.pk48` | with `--raw`, instead of the `.cs16` files: the LA words packed losslessly, 2.8x smaller than the words at 18 % of a core (`evidence/pk48.txt`). A 12-byte file header (`PK48`, u16 version 1, u16 0, u32 words per bank), then per bank a u32 header: bit 31 set, the bank's words follow unchanged (used when any of bits [63:48] is set); bits [30:0], the payload's bytes. The payload cuts the four 12-bit fields into blocks of 32 samples and stores each block's zigzagged values at the bit width of its largest: the widths as nibbles (field-major, low nibble first), then the blocks, LSB first, 4w bytes each. [src/pk48.h](src/pk48.h) |
-| `PREFIX.u64` | with `--raw-u64` instead: the LA words as shipped, little-endian u64; path A I/Q in bits [11:0]/[23:12], path B (dma 4/5) [35:24]/[47:36], 12-bit signed |
+| Format | Files | Contents |
+|---|---|---|
+| cs16 | `PREFIX.cs16` (+ `PREFIX-b.cs16`) + `PREFIX.json` | path A (or B with `--path b`; both with `--path ab`): int16 I, Q interleaved, the 12-bit LA value << 4 |
+| sigmf | `PREFIX.sigmf-data` + `PREFIX.sigmf-meta` | one path (`--path a` or `b`) as SigMF `ci16_le` (12-bit << 4), for other SDR tools |
+| pk48 | `PREFIX.pk48` + `PREFIX.json` | the LA words packed losslessly, every path: 2.8x smaller than the words on the 8812BU (writer 18 % of a core), 2.4x (fixed gain) and 1.7x (AGC) on the 8812CU (`evidence/pk48.txt`) |
+| u64 | `PREFIX.u64` + `PREFIX.json` | the LA words as shipped, little-endian u64: path A I/Q [11:0]/[23:12]; path B I/Q [35:24]/[47:36] on the 8812BU (dma 4/5), [55:44]/[43:32] on the 8812CU; 12-bit signed |
 
-`wsdr_probe pack IN.u64 OUT.pk48` and `wsdr_probe unpack IN.pk48 OUT.u64` convert between the two.
+`PREFIX.json`: `format`, `layout`, `sample_rate`, `centre_hz`, `chip`, `paths`, `path`, `bank_samples`, `gain`,
+`hw`, `recorder`, `datetime`, `banks`, `samples`, `iq_bytes` (the data files' size), `error` if writing failed,
+and the tool's keys (`dma`, `channel`, `igi`, `result`; in a SigMF file under `wsdr:extra`). Every file is
+written behind (bounded writeback), ends on a whole sample, and is fsynced; the metadata goes through a temp
+file and a rename. The tools stream through `wsdr::Recorder`: the stream callback only copies into a 128 MiB
+ring. A disk that falls a whole ring behind ends the file at the first lost bank, so a recording never has
+a gap (`note` in the metadata).
+
+**pk48** ([src/pk48.h](src/pk48.h)): a 12-byte file header (`PK48`, u16 version 2, u16 word layout, u32
+words per bank; version 1 files are layout 0), then per bank a u32 header (bit 31: the bank's words follow
+unchanged; bits [30:0]: the payload's bytes) and the payload. The layout lists the word's fields: 0, the
+8812BU's four 12-bit samples (a bank with any of bits [63:48] set is stored raw); 1, the 8812CU's four
+samples plus its two flag bytes, [31:24] (receive state) and [63:56] (a constant 0x20 tag, more bits under
+AGC). A bank that would not pack below its words' size is stored raw too. Each field is cut into blocks of 32 values stored at the bit width of the block's largest: samples
+zigzagged, flag bytes XORed with the bank's most common value (one base byte per flag field per bank).
+The payload is the base bytes, the widths as nibbles (field-major, low nibble first), then the blocks, LSB
+first, 4w bytes each.
+
+`wsdr_probe pack IN.u64 OUT.pk48 [cu]` and `wsdr_probe unpack IN.pk48 OUT.u64` convert between the two (`cu`:
+8812CU words).
 `tools/pk48.py` reads `.pk48` from Python (`Pk48File(path).words(start, count)`, `iq(words)`), with
 `build/libpk48.so` through ctypes (2.2 GB/s of words) or numpy alone (~150 MB/s; both reject a malformed bank);
 `python3 tools/pk48.py PREFIX` summarises a recording and `--selftest` checks the round trip.
 
 `--rate N` selects fs = 80 MHz >> N: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 and 0 = 80 MS/s (gapped
 only). `--channel` is the primary 20 MHz channel, so the centre is ch+2 at 40 MHz width and ch+6 at
-80 MHz (from any primary, measured). Each tool's source header documents its subcommands and
+80 MHz (from any primary, measured; `Receiver::centre_of_primary`). Each tool's source header documents its subcommands and
 options: [src/wsdr_probe.cpp](src/wsdr_probe.cpp), [src/wsdr_cu.cpp](src/wsdr_cu.cpp),
 [src/wsdr_tcp.cpp](src/wsdr_tcp.cpp) and [src/soapy/SoapyWsdr.cpp](src/soapy/SoapyWsdr.cpp).
 
