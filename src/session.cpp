@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "session.h"
 
+#include <cstdio>
 #include <stdexcept>
 
 #include "UsbOpen.h"
@@ -8,7 +9,25 @@
 
 namespace wsdr {
 
-
+// Whether the link is SuperSpeed. libusb asks the kernel, and for a device opened from an fd (Android) it can only
+// do so with USBDEVFS_GET_SPEED, which older kernels lack (an LG G7+ ThinQ on Android 10, kernel 4.9): the speed
+// comes back unknown. Taken as USB 2, a SuperSpeed link got 4096-byte EP0 block writes (Reg's USB 2 size), which the
+// chip stalls: LIBUSB_ERROR_PIPE at the streamer's first block, at every start. The descriptors tell it then: a bulk
+// endpoint's packets are 1024 bytes only at SuperSpeed (512 at high speed), and a USB 3 device reports bcdUSB 0x0300
+// or above only while it runs at SuperSpeed (0x0210 at high speed). (request_usb3_fd is not affected: the USB 3
+// switch asks the chip itself, register 0xff.)
+static bool superspeed_link(libusb_device_handle *h) {
+  libusb_device *d = libusb_get_device(h);
+  const int sp = libusb_get_device_speed(d);
+  if (sp != LIBUSB_SPEED_UNKNOWN)
+    return sp >= LIBUSB_SPEED_SUPER;
+  const int mps = libusb_get_max_packet_size(d, 0x84); // the bulk-IN the streams read
+  libusb_device_descriptor dd{};
+  const bool ss = mps > 0 ? mps >= 1024 : libusb_get_device_descriptor(d, &dd) == 0 && dd.bcdUSB >= 0x0300;
+  std::fprintf(stderr, "session: the kernel does not give the link speed; USB %d from the descriptors "
+                       "(bulk-IN packets %d)\n", ss ? 3 : 2, mps);
+  return ss;
+}
 
 static ChannelWidth_t width_of(int bw) {
   switch (bw) {
@@ -96,7 +115,7 @@ void Session::open(const OpenOpts &o) {
   }
   _s.adopt_handle(h);
   _s.adopt_lock(lock);
-  _ss = libusb_get_device_speed(libusb_get_device(h)) >= LIBUSB_SPEED_SUPER;
+  _ss = superspeed_link(h);
 
   devourer::DeviceConfig cfg;
   cfg.tuning.thermal_track = o.thermal_track;
