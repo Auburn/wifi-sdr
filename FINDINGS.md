@@ -515,6 +515,20 @@ One unit (T4U v3, 2357:0115), USB 3, CCA off, ch 130 / 40 MHz. Levels are the no
 - Open: the 8822C (its stream still restarts), gapped mode (restarts), steps over 6 dB under a signal.
 - `wsdr_probe stream --igi-hop N --hop-ms MS --hop-mode 0..7` is the experiment (7 = the method above).
 
+### Lossless packing of raw recordings (8822B, 2026-12-03, measured: `evidence/pk48.txt`)
+40 MS/s with both paths is 320 MB/s of LA words, 19 GB a minute: more than this host's 14 GB tmpfs.
+- **What the words carry:** bits [63:48] were zero in every word of a 3 s recording; each of the four
+  12-bit fields has 3.9-4.1 bits of order-0 entropy (passive, ch 36). It is mostly receiver noise:
+  coding the sample-to-sample difference is worse (4.2-4.4 bits), and zstd -1 on the words reaches 2.5x.
+- **pk48** (`--raw`, src/pk48.h): per bank, 32-sample blocks per field at their own bit width.
+  2.82-2.83x smaller than the words, bit-exact after unpacking (cmp), the writer thread at 18 % of a
+  core (8 % writing the words, 14 % unpacking to .cs16), no stale bank in 10 s and 20 s at full rate.
+- The ratio depends on the channel: strong bursts need more bits, and this channel had signal
+  above the noise only 1.6 % of the time. The worst case is 12 bits per field plus the widths
+  (6.25 bytes a word against 8). Not measured: a busy 2.4 GHz channel, a weak CPU.
+- Storing only the bursts would gain far more (here ~50x) but is lossy: the energy gate misses frames a
+  correlator finds, continuous signals and narrow ones. Not built.
+
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
    0x880 (`docs/la-capture.md`). Conflicting; test both. **Resolved (8822B):** both are live.

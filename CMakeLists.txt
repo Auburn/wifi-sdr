@@ -81,6 +81,7 @@ endif()
 
 add_executable(wsdr_probe src/wsdr_probe.cpp)
 target_link_libraries(wsdr_probe wsdrcore)
+add_library(pk48 SHARED src/pk48.cpp) # the pk48 reader's decoder (tools/pk48.py)
 
 add_executable(wsdr_txprobe src/wsdr_txprobe.cpp)
 target_link_libraries(wsdr_txprobe wsdrcore)

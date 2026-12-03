@@ -1,0 +1,33 @@
+pk48: lossless packing of wsdr_probe stream --raw recordings (src/pk48.h), 2026-12-03
+Unit 40:a5:ef:51:56:61, ch 36, --bw 40 --rate 1 --dfir 40 --dma 4 --path ab, passive (no TX), AMD Ryzen 5 7640HS,
+tmpfs. The first two blocks were measured on the doa-station branch's recorder (the same LA words, its --raw
+wrote them unpacked), the last on this branch's build.
+
+What the words carry (a 3 s recording of the words, 959971328 B, 119996416 words):
+  bits [63:48]: zero in every word
+  per field: rms A I/Q 23.5/24.9, B I/Q 15.8/16.6; order-0 entropy 3.86-4.06 bits; of the sample-to-sample
+    difference 4.19-4.38 bits (prediction does not help: mostly receiver noise)
+  ratio against the u64 words: 48-bit packing 1.33x; zstd -1 -T4 2.51x (1090 MB/s in), -3 -T4 2.75x
+    (736 MB/s); 32-sample blocks at their own bit width 2.82x (estimate), Rice per 256 2.81x (estimate)
+  signal >6 dB over the median 2 us energy: 1.6 % of the time (1.9 % with 8 us margins), the same at >10 dB
+
+pk48 (doa-station recorder):
+  3 s: {"ev":"pack","ok":1,"banks":14648,"bytes_in":959971328,"bytes_out":340440372,"ratio":2.820,"s":0.519,"in_mbps":1851}
+       {"ev":"unpack","ok":1,"banks":14648,"bytes_in":340440372,"bytes_out":959971328,"ratio":2.820,"s":0.679,"in_mbps":501}
+       cmp original vs unpacked: identical. Read through ctypes + libpk48.so: 0.44 s for 3 s of IQ (numpy: 6.3 s)
+  20 s live: ok, 97656 banks, stale 0, end_max_us 179.8 of a 184.8 budget, writer queue at most 2 banks,
+       2262221728 B against 6.40 GB of words: 2.829x
+  12 s live, per-thread CPU over 5 s mid-run (one core = 100 %): USB thread 23.2 %, writer 18.2 %
+       (writing the words unpacked: 8 %; unpacking to .cs16: 14 %)
+
+This branch's build (main + pk48):
+  --raw 10 s: ok, 48828 banks, stale 0, end_max_us 179.8, writer queue at most 2 banks
+       tools/pk48.py: {"banks": 48828, "samples": 399998976, "bytes": 1133327816, "ratio": 2.824, "raw_banks": 0,
+       "rms_a": 33.8, "rms_b": 28.3, "decoder": "libpk48"}
+  --raw-u64 3 s, packed and unpacked offline:
+       {"ev":"pack","ok":1,"banks":14648,"bytes_in":959971328,"bytes_out":339189664,"ratio":2.830,"s":0.513,"in_mbps":1871}
+       {"ev":"unpack","ok":1,"banks":14648,"bytes_in":339189664,"bytes_out":959971328,"ratio":2.830,"s":0.664,"in_mbps":510}
+       cmp: identical
+  without --raw, 1 s --path ab: PREFIX.cs16 + PREFIX-b.cs16 of 160006144 B each, "format":"cs16" (unchanged)
+  tools/pk48.py --selftest (noise, 12-bit extremes, width-0 blocks, a bank stored raw): ok with libpk48.so and
+       with numpy alone

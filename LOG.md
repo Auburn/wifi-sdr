@@ -362,3 +362,13 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   sat 5 dB low, and `wsdr_probe bbdump` (native vs retuned register diff) pointed at RF18's 5G band
   bits. devourer (OpenIPC/devourer#612) re-applies both on a band change; the four
   combinations then agree within 0.4 dB. FINDINGS "The band of the bring-up".
+
+## 2026-12-03 — lossless packing of raw recordings (user: disk use)
+- Measured on passive AB recordings first: bits [63:48] always zero, ~4 bits of entropy per field, zstd
+  -1 2.5x, a per-block bit-width packer 2.8x, signal above noise 1.6 % of the time. The user chose the
+  packer and dropping the zero bits (lossless); storing only the bursts stays an idea (lossy).
+- `src/pk48.h`; `wsdr_probe stream --raw` (pk48) and `--raw-u64` (new on main; the doa-station branch
+  had --raw as the plain words), `wsdr_probe pack/unpack`, `build/libpk48.so`, `tools/pk48.py`.
+  2.82-2.83x, bit-exact, writer 18 % of a core, no stale bank at full rate. FINDINGS "Lossless packing".
+- A first numpy decoder ran at 150 MB/s of words (gathers dominate); the C++ decoder through ctypes
+  runs at 2.2 GB/s, with numpy kept as the fallback.
