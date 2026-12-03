@@ -38,3 +38,22 @@ After the review fixes (file header, checked writes; same branch):
        both decoders equal (incl. a read across banks 31-34); pack/unpack to /dev/full: rc 1, "ok":0;
        unpack of a .u64: "not a pk48 file", rc 1; a truncated last bank is left out and a zero-length last
        bank is rejected by both decoders
+
+RTL8822C words (8812CU, ch 36, --rate 4: 5 MS/s, passive), wsdr_cu stream --raw-u64 3 s each:
+  AGC: [31:24] non-zero in 5.196 % of words (0x40 58915, 0x80 107568, 0x83 31984, 0x84 37190, 0x86 33983, ...);
+       [63:56] 0x20 14278957, 0xe0 687752, 0xa0 32602, 0x60 241; banks with any of [63:48] set: 100 % of 1831
+  IGI 0x30, --no-cca: [31:24] 0 in every word; [63:56] 0x20 in every word; banks with [63:48] set: 100 %
+  pk48 layout 0 (the 8822B's): 1.000x on both (every bank raw)
+  pk48 layout 1: {"ev":"pack","ok":1,"banks":1831,"bytes_in":119996416,"bytes_out":69933390,"ratio":1.716}  (AGC)
+                 {"ev":"pack","ok":1,"banks":1831,"bytes_in":119996416,"bytes_out":48542918,"ratio":2.472}  (fixed)
+                 unpack + cmp: identical on both; tools/pk48.py C++ and numpy decoders: equal on both;
+                 rms from the decoded words A/B 180.3/191.7 (fixed) = the stream's own rms_a/rms_b
+
+Core recorder (src/recording.h), live, through wsdr_probe / wsdr_cu:
+  8812BU --raw 10 s: ok, stale 0, writer queue <= 2 banks; 48828 banks, 2.823x, raw banks 0
+  8812BU --format sigmf --path b 2 s: .sigmf-data 320012288 B (80003072 samples x 4), meta ci16_le, path B
+  8812BU cs16 --path ab 1 s: .cs16 and -b.cs16 160006144 B each; --raw-u64 2 s: 640024576 B
+  8812CU --raw 5 s AGC: ok, stale 0, 3052 banks, 1.657x; --igi 0x30 --no-cca: 2.439x; cs16 ab 1 s: 19988480 B
+       each; --format sigmf 1 s: 19988480 B
+  build/recording_test: every format x both chips' words written and read back equal; Recorder: 40 banks
+       through an 8-bank ring equal, refused pushes counted, exclusive start refuses an existing file

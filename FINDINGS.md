@@ -528,6 +528,13 @@ One unit (T4U v3, 2357:0115), USB 3, CCA off, ch 130 / 40 MHz. Levels are the no
   (6.25 bytes a word against 8). Not measured: a busy 2.4 GHz channel, a weak CPU.
 - Storing only the bursts would gain far more (here ~50x) but is lossy: the energy gate misses frames a
   correlator finds, continuous signals and narrow ones. Not built.
+- **The 8812CU's words use all 64 bits** (passive, ch 36, 5 MS/s, 3 s each): [63:56] is 0x20 in every word
+  (0x20/0x60/0xa0/0xe0 under AGC), [31:24] is 0 at fixed gain with CCA off and non-zero in 5.2 % of words
+  under AGC (0x40, 0x80, 0x83-0x86: the receive-state flags seen on the 8822B). With the 8822B's layout
+  every bank goes raw (1.00x). pk48 layout 1 packs the two flag bytes as fields XORed with each bank's most
+  common value: **2.47x at fixed gain, 1.72x under AGC**, bit-exact; 2.44x / 1.66x on 5 s live recordings.
+  The CU's noise floor is higher in these runs (rms 160-265 against 16-36 on the 8812BU), so its samples
+  need more bits.
 
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
