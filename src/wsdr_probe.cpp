@@ -86,6 +86,8 @@ using clk = std::chrono::steady_clock;
 
 namespace {
 
+enum class Raw { none, u64, pk48 }; // stream: what --out writes instead of the .cs16 files
+
 struct Args {
   std::string cmd;
   OpenOpts open;
@@ -124,8 +126,7 @@ struct Args {
   bool gapped = false;    // stream: one bank per round (banks not contiguous)
   int guard_us = 20;      // stream
   std::string out;        // stream: output prefix
-  bool raw = false;       // stream: PREFIX.pk48 (the LA words, packed losslessly) instead of the .cs16 files
-  bool raw_u64 = false;   // stream --raw-u64: PREFIX.u64, the words unpacked
+  Raw raw = Raw::none;    // stream --raw: PREFIX.pk48 (the LA words, packed losslessly); --raw-u64: PREFIX.u64
   std::string plan;       // tapscan: plan file
   std::string path = "a"; // stream: a, b or ab (b needs --dma 4: both paths in one word)
   int lo = 0, hi = 0xfff; // dbgscan: selector range
@@ -206,8 +207,8 @@ bool parse(int argc, char **argv, Args &a) {
     else if (k == "--synthetic") a.synthetic = true;
     else if (k == "--guard-us") a.guard_us = static_cast<int>(std::strtol(v(), nullptr, 0));
     else if (k == "--gapped") a.gapped = true;
-    else if (k == "--raw") a.raw = true;
-    else if (k == "--raw-u64") a.raw = a.raw_u64 = true;
+    else if (k == "--raw") a.raw = Raw::pk48;
+    else if (k == "--raw-u64") a.raw = Raw::u64;
     else if (k == "--out") a.out = v();
     else { std::fprintf(stderr, "unknown arg %s\n", k.c_str()); return false; }
   }
@@ -957,19 +958,29 @@ int cmd_stream(Session &s, const Args &a) {
   const bool want_b = a.path != "a";
   if (want_b && c.la.dma_type != 4 && c.la.dma_type != 5) // other formats carry no path B in [47:24]
     throw std::runtime_error("--path b|ab needs --dma 4 or 5 (path B in bits [47:24])");
-  if (a.raw && a.out.empty())
+  const bool raw = a.raw != Raw::none;
+  if (raw && a.out.empty())
     throw std::runtime_error("--raw needs --out");
   // the file for the first path written (A, or B alone), and PREFIX-b.cs16 for B with --path ab;
   // --raw: PREFIX.pk48 alone (every path in the word; --raw-u64: PREFIX.u64)
-  const char *iq_ext = !a.raw ? ".cs16" : a.raw_u64 ? ".u64" : ".pk48";
-  const bool pack = a.raw && !a.raw_u64;
-  std::atomic<uint64_t> iq_bytes{0};
+  const char *iq_ext = a.raw == Raw::pk48 ? ".pk48" : raw ? ".u64" : ".cs16";
+  uint64_t iq_bytes = 0; // (written by the writer thread, read after it is joined)
   FILE *f = nullptr, *fb = nullptr;
   if (!a.out.empty() && !(f = std::fopen((a.out + iq_ext).c_str(), "wb"))) {
     std::fprintf(stderr, "stream: cannot open %s%s\n", a.out.c_str(), iq_ext);
     return 1;
   }
-  if (!a.out.empty() && !a.raw && a.path == "ab" && !(fb = std::fopen((a.out + "-b.cs16").c_str(), "wb"))) {
+  if (a.raw == Raw::pk48) {
+    uint8_t h[pk48::kFileHeader];
+    pk48::file_header(h, Stream8822b::kBankSamples);
+    if (std::fwrite(h, 1, sizeof h, f) != sizeof h) {
+      std::fprintf(stderr, "stream: cannot write %s%s\n", a.out.c_str(), iq_ext);
+      std::fclose(f);
+      return 1;
+    }
+    iq_bytes = sizeof h;
+  }
+  if (!a.out.empty() && !raw && a.path == "ab" && !(fb = std::fopen((a.out + "-b.cs16").c_str(), "wb"))) {
     std::fprintf(stderr, "stream: cannot open %s-b.cs16\n", a.out.c_str());
     std::fclose(f);
     return 1;
@@ -991,8 +1002,7 @@ int cmd_stream(Session &s, const Args &a) {
   std::atomic<bool> wrote{true};
   std::thread writer([&] {
     std::vector<int16_t> iq(2 * Stream8822b::kBankSamples), iqb(want_b ? 2 * Stream8822b::kBankSamples : 0);
-    pk48::Encoder enc;
-    std::vector<uint8_t> pk(pack ? pk48::max_bytes(Stream8822b::kBankSamples) : 0);
+    std::vector<uint8_t> pk(a.raw == Raw::pk48 ? pk48::max_bytes(Stream8822b::kBankSamples) : 0);
     for (uint64_t k = 0;; k++) {
       uint64_t p;
       while ((p = put.load(std::memory_order_acquire)) == k) { // (polled: a wait could miss the end)
@@ -1003,7 +1013,7 @@ int cmd_stream(Session &s, const Args &a) {
       const uint8_t *bank = ring.data() + (k % kRing) * kB;
       const BankInfo &bi = infos[k % kRing];
       double acc = 0;
-      for (size_t i = 0; i < Stream8822b::kBankSamples && !a.raw; i++) {
+      for (size_t i = 0; i < Stream8822b::kBankSamples && !raw; i++) {
         uint64_t w;
         std::memcpy(&w, bank + 8 * i, 8);
         if (want_b) { // path B: the same 12+12 layout, 24 bits up
@@ -1017,11 +1027,21 @@ int cmd_stream(Session &s, const Args &a) {
       }
       e2 += acc;
       const std::vector<int16_t> &first = a.path == "b" ? iqb : iq;
-      const size_t nout = pack ? enc.encode(bank, Stream8822b::kBankSamples, pk.data()) : a.raw ? kB : 2 * first.size();
-      if (wrote && ((f && std::fwrite(pack ? pk.data() : a.raw ? bank : static_cast<const void *>(first.data()), 1, nout, f) != nout) ||
-                    (fb && std::fwrite(iqb.data(), 2, iqb.size(), fb) != iqb.size())))
-        wrote = false; // (the callback sees it and ends the run)
-      iq_bytes.fetch_add(f ? nout : 0, std::memory_order_relaxed);
+      if (wrote && f) {
+        const void *data = bank;
+        size_t nout = kB;
+        if (a.raw == Raw::pk48) {
+          nout = pk48::encode(bank, Stream8822b::kBankSamples, pk.data());
+          data = pk.data();
+        } else if (!raw) {
+          nout = 2 * first.size();
+          data = first.data();
+        }
+        if (std::fwrite(data, 1, nout, f) != nout || (fb && std::fwrite(iqb.data(), 2, iqb.size(), fb) != iqb.size()))
+          wrote = false; // (the callback sees it and ends the run)
+        else
+          iq_bytes += nout;
+      }
       if ((k + 1) % every == 0) {
         std::printf("{\"ev\":\"stream.tick\",\"banks\":%llu,\"seq\":%u,\"rms\":%.1f,\"late_us\":%.1f,"
                     "\"ship_us\":%.1f,\"end_us\":%.1f,\"stale\":%d,\"queued\":%llu}\n",
@@ -1160,12 +1180,10 @@ int cmd_stream(Session &s, const Args &a) {
   if (overflow)
     std::fprintf(stderr, "stream: the writer fell behind (%llu banks queued): the disk cannot keep up\n",
                  static_cast<unsigned long long>(kRing));
+  if ((f && std::fclose(f)) || (fb && std::fclose(fb)))
+    wrote = false; // (the last buffered write failed)
   if (!wrote)
     std::fprintf(stderr, "stream: writing %s failed\n", a.out.c_str());
-  if (f)
-    std::fclose(f);
-  if (fb)
-    std::fclose(fb);
   const double secs = ss.banks * Stream8822b::kBankSamples / st.fs();
   const bool ok = wrote && !overflow && ss.error.empty() && ss.stale == 0 && ss.pattern_bad == 0 &&
                   (a.gapped ? ss.banks > 0 : ss.banks >= want);
@@ -1182,18 +1200,18 @@ int cmd_stream(Session &s, const Args &a) {
                 ss.pattern_bad, ss.late_max_us, ss.ship_max_us, ss.end_max_us, st.period_us() - c.guard_us,
                 n ? std::sqrt(e2 / (n * Stream8822b::kBankSamples)) : 0.0, ss.error.c_str());
   std::printf("%s\n", summary);
+  const std::string words = "little-endian u64, path A I/Q bits [11:0]/[23:12], path B (dma 4/5) [35:24]/[47:36], 12-bit signed";
+  const std::string layout = a.raw == Raw::pk48 ? "LA words packed losslessly (README Recording format, src/pk48.h); unpacked: " + words
+                             : raw              ? "LA words as shipped, " + words
+                                                : "int16 I,Q interleaved, 12-bit LA value << 4";
   if (!a.out.empty())
     if (FILE *j = std::fopen((a.out + ".json").c_str(), "w")) {
       std::fprintf(j, "{\"format\":\"%s\",\"layout\":\"%s\","
                       "\"sample_rate\":%.0f,\"chip\":\"RTL8822B\",\"path\":\"%s\",\"dma\":%d,\"channel\":%d,"
                       "\"igi\":%d,\"bank_samples\":%zu,\"iq_bytes\":%llu,\"result\":%s}\n",
-                   iq_ext + 1,
-                   pack ? "LA words packed losslessly (README Recording format, src/pk48.h); unpacked: little-endian u64, path A I/Q bits [11:0]/[23:12], path B (dma 4/5) [35:24]/[47:36], 12-bit signed"
-                   : a.raw ? "LA words as shipped, little-endian u64: path A I/Q bits [11:0]/[23:12], path B (dma 4/5) [35:24]/[47:36], 12-bit signed"
-                           : "int16 I,Q interleaved, 12-bit LA value << 4",
-                   st.fs(), a.raw ? (want_b ? "AB" : "A") : a.path == "a" ? "A" : a.path == "b" ? "B" : "A (+B in -b.cs16)",
+                   iq_ext + 1, layout.c_str(), st.fs(), raw ? (want_b ? "AB" : "A") : a.path == "a" ? "A" : a.path == "b" ? "B" : "A (+B in -b.cs16)",
                    c.la.dma_type, a.open.channel, a.la.igi, Stream8822b::kBankSamples,
-                   static_cast<unsigned long long>(iq_bytes.load()), summary);
+                   static_cast<unsigned long long>(iq_bytes), summary);
       std::fclose(j);
     }
   std::printf("{\"ev\":\"stream.done\",\"alive\":%d}\n", s.reg().alive() ? 1 : 0);
@@ -1205,41 +1223,55 @@ int convert(bool pack, const char *in, const char *out) {
   FILE *fi = std::fopen(in, "rb"), *fo = fi ? std::fopen(out, "wb") : nullptr;
   if (!fi || !fo) {
     std::fprintf(stderr, "cannot open %s\n", fi ? out : in);
+    if (fi)
+      std::fclose(fi);
     return 2;
   }
-  constexpr size_t n = Stream8822b::kBankSamples, kB = Stream8822b::kBankBytes;
-  std::vector<uint8_t> words(kB), pk(pk48::max_bytes(n));
-  pk48::Encoder enc;
+  uint8_t fh[pk48::kFileHeader];
+  size_t n = Stream8822b::kBankSamples; // .u64 files carry no bank size: the 8822B's
   uint64_t banks = 0, bytes_in = 0, bytes_out = 0;
   int rc = 0;
+  if (pack) {
+    pk48::file_header(fh, static_cast<uint32_t>(n));
+    rc = std::fwrite(fh, 1, sizeof fh, fo) != sizeof fh;
+    bytes_out = sizeof fh;
+  } else {
+    n = std::fread(fh, 1, sizeof fh, fi) == sizeof fh ? pk48::read_file_header(fh, sizeof fh) : 0;
+    if (!n)
+      std::fprintf(stderr, "%s: not a pk48 file\n", in);
+    rc = !n;
+    bytes_in = sizeof fh;
+  }
+  std::vector<uint8_t> words(8 * n), pk(pk48::max_bytes(n));
   const auto t0 = clk::now();
-  for (;;) {
+  while (!rc) {
     size_t got;
     if (pack) {
-      if ((got = std::fread(words.data(), 1, kB, fi)) != kB) {
+      if ((got = std::fread(words.data(), 1, words.size(), fi)) != words.size()) {
         rc = got ? 1 : 0; // a partial bank: the file is not whole banks
         break;
       }
-      const size_t m = enc.encode(words.data(), n, pk.data());
-      bytes_out += std::fwrite(pk.data(), 1, m, fo);
+      const size_t m = pk48::encode(words.data(), n, pk.data());
+      rc = std::fwrite(pk.data(), 1, m, fo) != m;
+      bytes_in += words.size();
+      bytes_out += m;
     } else {
       uint32_t h;
       if ((got = std::fread(&h, 1, 4, fi)) != 4) {
         rc = got ? 1 : 0;
         break;
       }
-      const size_t len = h & ~pk48::kRaw;
+      const size_t m = pk48::bank_bytes(h);
       std::memcpy(pk.data(), &h, 4);
-      if (4 + len > pk.size() || std::fread(pk.data() + 4, 1, len, fi) != len ||
-          pk48::decode(pk.data(), 4 + len, n, words.data()) != 4 + len) {
+      if (m > pk.size() || std::fread(pk.data() + 4, 1, m - 4, fi) != m - 4 || pk48::decode(pk.data(), m, n, words.data()) != m) {
         rc = 1;
         break;
       }
-      bytes_out += std::fwrite(words.data(), 1, kB, fo);
-      got = 4 + len;
+      rc = std::fwrite(words.data(), 1, words.size(), fo) != words.size();
+      bytes_in += m;
+      bytes_out += words.size();
     }
-    bytes_in += got;
-    banks++;
+    banks += !rc;
   }
   const double s = std::chrono::duration<double>(clk::now() - t0).count();
   std::fclose(fi);

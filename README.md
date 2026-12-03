@@ -167,12 +167,12 @@ sudo build/wsdr_rxtest --pid 0xb812 --freq 5190e6 --rate 1 --seconds 10 --retune
 |---|---|
 | `PREFIX.cs16` | path A (or B with `--path b`): int16 I, Q interleaved, the 12-bit LA value << 4 |
 | `PREFIX-b.cs16` | path B with `--path ab` |
-| `PREFIX.pk48` | with `--raw`, instead of the `.cs16` files: the LA words packed losslessly, 2.8x smaller than the words at 18 % of a core (`evidence/pk48.txt`). Per bank (8192 words) a u32 header: bit 31 set, the bank's words follow unchanged (used when any of bits [63:48] is set); bits [30:0], the payload's bytes. The payload cuts the four 12-bit fields into blocks of 32 samples and stores each block's zigzagged values at the bit width of its largest: the widths as nibbles (field-major, low nibble first), then the blocks, LSB first, 4w bytes each. [src/pk48.h](src/pk48.h) |
+| `PREFIX.pk48` | with `--raw`, instead of the `.cs16` files: the LA words packed losslessly, 2.8x smaller than the words at 18 % of a core (`evidence/pk48.txt`). A 12-byte file header (`PK48`, u16 version 1, u16 0, u32 words per bank), then per bank a u32 header: bit 31 set, the bank's words follow unchanged (used when any of bits [63:48] is set); bits [30:0], the payload's bytes. The payload cuts the four 12-bit fields into blocks of 32 samples and stores each block's zigzagged values at the bit width of its largest: the widths as nibbles (field-major, low nibble first), then the blocks, LSB first, 4w bytes each. [src/pk48.h](src/pk48.h) |
 | `PREFIX.u64` | with `--raw-u64` instead: the LA words as shipped, little-endian u64; path A I/Q in bits [11:0]/[23:12], path B (dma 4/5) [35:24]/[47:36], 12-bit signed |
 
 `wsdr_probe pack IN.u64 OUT.pk48` and `wsdr_probe unpack IN.pk48 OUT.u64` convert between the two.
 `tools/pk48.py` reads `.pk48` from Python (`Pk48File(path).words(start, count)`, `iq(words)`), with
-`build/libpk48.so` through ctypes (2.2 GB/s of words) or numpy alone (~150 MB/s);
+`build/libpk48.so` through ctypes (2.2 GB/s of words) or numpy alone (~150 MB/s; both reject a malformed bank);
 `python3 tools/pk48.py PREFIX` summarises a recording and `--selftest` checks the round trip.
 
 `--rate N` selects fs = 80 MHz >> N: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 and 0 = 80 MS/s (gapped

@@ -31,3 +31,10 @@ This branch's build (main + pk48):
   without --raw, 1 s --path ab: PREFIX.cs16 + PREFIX-b.cs16 of 160006144 B each, "format":"cs16" (unchanged)
   tools/pk48.py --selftest (noise, 12-bit extremes, width-0 blocks, a bank stored raw): ok with libpk48.so and
        with numpy alone
+
+After the review fixes (file header, checked writes; same branch):
+  --raw 5 s live: ok, stale 0; tools/pk48.py: 24414 banks, 2.821x, raw banks 0; JSON iq_bytes == file size (567241088)
+  40 banks of full-random 48-bit, all-zero, all -2048, all-ones and 64-bit random words: pack/unpack cmp identical,
+       both decoders equal (incl. a read across banks 31-34); pack/unpack to /dev/full: rc 1, "ok":0;
+       unpack of a .u64: "not a pk48 file", rc 1; a truncated last bank is left out and a zero-length last
+       bank is rejected by both decoders
