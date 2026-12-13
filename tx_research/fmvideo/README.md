@@ -35,7 +35,8 @@ in the sweep below, with the owner's OK), TX 8812BU 8-1, RX 8812BU 2-1, about 1 
   went from −19 dB to below −32 dB against the tone. Re-measured 2026-12-11 (mono, gain 20): `--centre 15.2,21.2`
   -33 dB on both runs, against -20 / -24 dB for the default (the LOK value, which varies between starts) and
   -27 dB at 15,20.86; brightness noise 1.1-2.6 dB lower than the default, the diagonal hatch gone. Per card, so
-  not a default: pass it with this card. On goggles it also makes runs consistent (Colour in a digital decoder).
+  not a default: pass it with this card. On goggles it also makes runs consistent (Colour in a digital
+  decoder).
 
 ## TX gain (RF 0x00[4:0])
 The IDAC tone goes through the TX gain chain. `fwlok` tone (312.5 kHz, radius 14), RX 20 MS/s IGI 0x30, 1 m:
