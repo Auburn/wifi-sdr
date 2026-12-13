@@ -118,6 +118,7 @@ studio at gain 20 the testsrc2 photo held colour for the whole 9 s burst (it fli
 - **Saturated colours:** at G 1.3 they swing down to the sync tip (ffmpeg testsrc2: 43 % of pixels below
   -20 IRE) and studio's decoder lost line lock on it, twice (the goggles held it); black and white held lock
   (below).
+  Since 2026-12-13 the decoder does not acquire even the colour test card (Colour in a digital decoder, below).
 - **Deviation:** sync tip to white 2.0 MHz in black and white, 2.2 with `--colour`, 2.5 with `--mid-grey`;
   a real VTX has about 8 MHz.
 - **Stripes:** the 1.42 MHz alias shows on coloured areas. Only a faster write clock would cure it, and none was
@@ -226,6 +227,28 @@ goggles. On goggles it looked much like colour but clearly sharper (table above)
 - **White at 2.0 MHz instead of 2.2:** at gain 0, FM clicks on white about 4x fewer (13 to 3.5 per ms, twice),
   for ~0.8 dB more noise; no visible change in studio at gain 20.
 - **Circle centre:** the leftover carrier causes the hatch; see Colour NTSC for this card's `--centre`.
+
+## Colour in a digital decoder (2026-12-13)
+- **Symptom:** `wsdr_vtx --colour` (G 1.3) with the test card was never acquired by fpvDROID's decoder
+  (wsdr-studio's since studio #73) or kepyur's (43406cd): 0 fields in all 9 bursts (ch 161, ~1 m, gain 20,
+  received at 40 MS/s with the carrier centred or 10 MHz off). Black and white locked (84-97 %).
+- **Cause, in acquisition:** saturated chroma and its 1.42 MHz alias get through the sync path's 1 MHz
+  low-pass and dip below the sync threshold (halfway from tip to blanking) for 3-6.5 µs, the width of an hsync:
+  1,200-1,600 such pulses per 60 ms against about 950 lines, so the share a line apart scores 0.1-0.3. With the
+  carrier off-centre the dips also formed a histogram peak at -0.85 MHz, below the tip, and the threshold went
+  under every real sync.
+- **Not the cause:** the same field through the chip model (`vidsim.py`) decodes in colour down to 11 dB CNR;
+  the leftover carrier (-32 dB here; the model fails only near -10 dB); the circle's shape (round to 0.2 %);
+  the run layout (with 783b360 reverted, 0 of 3); the decoder's 40 MS/s path. Why the real signal dips more
+  than the model was not found.
+- **Chroma gain** (a scratch build, test card), decoder: G 1.0 locked 1 of 2, 0.7 2 of 2, 0.5 and 0.3 1 of 1.
+  Goggles (HDZero goggles in analog mode, DVR, numbered bursts, `--centre 15.2,21.2`): G 1.3 full colour 2 of
+  2, 1.0 full colour, 0.7 paler and once black and white (G scales the burst too, and the colour killer
+  dropped it). Hue drifts down the picture at every G.
+- **G stays 1.3:** goggles need the burst, and a real VTX has no 1.42 MHz alias, so the decoder's weakness
+  only shows with this transmitter. For a digital decoder, send black and white (the default).
+- **Circle centre:** with the centre read at each start, 2 of 5 bursts were heavily speckled and torn (one at
+  the same G as a clean one); with this card's `--centre 15.2,21.2`, none of 9.
 
 ## Next steps
 - Goggles at 60 frames/s would need line sync during the frame copy (the CPU waits on the DDMA today);
