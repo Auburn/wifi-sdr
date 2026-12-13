@@ -234,10 +234,10 @@ goggles. On goggles it looked much like colour but clearly sharper (table above)
 
 ## Colour in a digital decoder (2026-12-13)
 - **Symptom:** `wsdr_vtx --colour` (G 1.3) with the test card, the circle centre read at start (the default):
-  fpvDROID's decoder (wsdr-studio's since studio #73) and kepyur 43406cd acquired it in 1 of 13 bursts (ch 161,
-  ~1 m, gain 20; 20 and 40 MS/s, carrier centred or 10 MHz off). Black and white locked (84-97 %).
+  fpvDROID's decoder (wsdr-studio's since studio #73) and kepyur 43406cd acquired it in 1 of 13 bursts at G 1.3
+  (ch 161, ~1 m, gain 20; 20 and 40 MS/s, carrier centred or 10 MHz off). Black and white locked (84-97 %).
 - **With this card's `--centre 15.2,21.2`:** 4 of 5, at 20 and 40 MS/s alike, 96 % of lines locked, in colour,
-  though only 1-3.5 s into each burst. The earlier colour results (94 % above, 0.92 after the run switches
+  acquired 1-3.5 s into each burst. The earlier colour results (94 % above, 0.92 after the run switches
   moved, the live check of 2026-12-11) did not record their centre; a good one would explain them.
 - **Mechanism:** saturated chroma and its 1.42 MHz alias get through the sync path's 1 MHz low-pass and dip
   below the sync threshold (halfway from tip to blanking) for about an hsync's width: 1,200-1,600 such pulses
