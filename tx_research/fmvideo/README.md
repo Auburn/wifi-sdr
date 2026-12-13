@@ -27,8 +27,7 @@ in the sweep below, with the owner's OK), TX 8812BU 8-1, RX 8812BU 2-1, about 1 
 - **Field:** 262 equal lines, progressive, 60.32 Hz.
 - **Memory:** test cards dedupe to about 6 KB. Pictures fit at 156 px × 230 lines.
 - **Decoding:** kepyur and studio report NTSC, colour, about 94 % of lines locked. Hue is right to within about
-  4°, repeatable across runs. Whether a digital decoder acquires colour at all depends on the circle centre
-  (Colour in a digital decoder, 2026-12-13).
+  4°, repeatable across runs.
 - **Chroma gain G:** saturation is ×0.69 at G=1.3, the best compromise. The 1.42 MHz alias, an inherent 5 MS/s
   image of the 3.58 MHz chroma, drives luma past the decoder's clamp at high G (fable-colour-review.md). Below
   G≈0.7 the burst is too noisy at gain 0 and the colour killer turns colour off.
@@ -36,8 +35,7 @@ in the sweep below, with the owner's OK), TX 8812BU 8-1, RX 8812BU 2-1, about 1 
   went from −19 dB to below −32 dB against the tone. Re-measured 2026-12-11 (mono, gain 20): `--centre 15.2,21.2`
   -33 dB on both runs, against -20 / -24 dB for the default (the LOK value, which varies between starts) and
   -27 dB at 15,20.86; brightness noise 1.1-2.6 dB lower than the default, the diagonal hatch gone. Per card, so
-  not a default: pass it with this card. It also decides whether a digital decoder acquires colour (Colour in a
-  digital decoder).
+  not a default: pass it with this card. On goggles it also makes runs consistent (Colour, 2026-12-13).
 
 ## TX gain (RF 0x00[4:0])
 The IDAC tone goes through the TX gain chain. `fwlok` tone (312.5 kHz, radius 14), RX 20 MS/s IGI 0x30, 1 m:
@@ -120,8 +118,6 @@ studio at gain 20 the testsrc2 photo held colour for the whole 9 s burst (it fli
 - **Saturated colours:** at G 1.3 they swing down to the sync tip (ffmpeg testsrc2: 43 % of pixels below
   -20 IRE) and studio's decoder lost line lock on it, twice (the goggles held it); black and white held lock
   (below).
-  On 2026-12-13 neither fpvDROID's nor kepyur's decoder acquired the colour test card with the centre read at
-  start; with this card's `--centre` they did (Colour in a digital decoder, below).
 - **Deviation:** sync tip to white 2.0 MHz in black and white, 2.2 with `--colour`, 2.5 with `--mid-grey`;
   a real VTX has about 8 MHz.
 - **Stripes:** the 1.42 MHz alias shows on coloured areas. Only a faster write clock would cure it, and none was
@@ -184,9 +180,8 @@ burst 12, porch 8, picture 258, front porch 10], where the holds only lengthen t
   3.2 % down to 1.1 to 1.6 %. The old tears clustered at the top; the rest is even over the height.
 - **What remains:** about 1 frame in 8 still shows a thin noise band with the picture below it shifted, roughly
   every 100 ms. That fits beacons on the channel; not confirmed.
-- **Bench decode** (kepyur, gain 20, `results/sync-runs-ab.png`): lock unchanged (0.92 in black and white and in
-  colour; centre not recorded, see Colour in a digital decoder); colour hue and saturation unchanged.
-  `--mid-grey --colour` drifts in hue in both layouts.
+- **Bench decode** (kepyur, gain 20, `results/sync-runs-ab.png`): lock unchanged (0.92 in black and white and
+  in colour); colour hue and saturation unchanged. `--mid-grey --colour` drifts in hue in both layouts.
 - **Cost:** the picture region grows to 33,988 bytes (copy 1142 µs), so the copy slot is 19 lines.
 - Line timing was never the cause: on our RX the sync edges jitter about 22 ns.
 
@@ -232,29 +227,24 @@ goggles. On goggles it looked much like colour but clearly sharper (table above)
   for ~0.8 dB more noise; no visible change in studio at gain 20.
 - **Circle centre:** the leftover carrier causes the hatch; see Colour NTSC for this card's `--centre`.
 
-## Colour in a digital decoder (2026-12-13)
-- **Symptom:** `wsdr_vtx --colour` (G 1.3) with the test card, the circle centre read at start (the default):
-  fpvDROID's decoder (wsdr-studio's since studio #73) and kepyur 43406cd acquired it in 1 of 13 bursts at G 1.3
-  (ch 161, ~1 m, gain 20; 20 and 40 MS/s, carrier centred or 10 MHz off). Black and white locked (84-97 %).
-- **With this card's `--centre 15.2,21.2`:** 4 of 5, at 20 and 40 MS/s alike, 96 % of lines locked, in colour,
-  acquired 1-3.5 s into each burst. The earlier colour results (94 % above, 0.92 after the run switches
-  moved, the live check of 2026-12-11) did not record their centre; a good one would explain them.
-- **Mechanism:** saturated chroma and its 1.42 MHz alias get through the sync path's 1 MHz low-pass and dip
-  below the sync threshold (halfway from tip to blanking) for about an hsync's width: 1,200-1,600 such pulses
-  per 60 ms against about 950 lines, so the line-spacing score falls to 0.1-0.3. With the carrier off-centre
-  the dips also made a histogram peak at -0.85 MHz, below the tip, and the threshold went under every sync.
-- **Not explained:** the chip model (`vidsim.py`) of the same field decodes in colour down to 11 dB CNR, and with
-  a carrier added it fails only near -10 dB, far above this card's -20 to -24 dB; so why the leftover carrier
-  matters this much on air is not known. Not the cause: the run layout (783b360 reverted, 0 of 3), the rate.
-- **Chroma gain** (a scratch build; default centre), decoder: G 1.0 1 of 2, 0.7 2 of 2, 0.5 and 0.3 1 of 1. On
-  HDZero goggles in analog mode (judged on their DVR, numbered bursts, `--centre`): G 1.3 and 1.0 as much
-  colour as these goggles show from this transmitter (still paler than a real VTX); 0.7 paler, and once in 3
-  black and white (G scales the burst too, and their colour killer dropped it). Hue drifts down the picture.
-- **G stays 1.3:** goggles need the burst, and 1.0 gained the decoder too little (one or two bursts per
-  setting, so a thin choice). For a digital decoder pass the card's `--centre`, or send black and white (the
-  default); `--mid-grey --colour`, the earlier signal for a digital receiver, was not tried here.
+## Colour, 2026-12-13
+- **Decodes:** the colour test card (`wsdr_vtx --colour`, G 1.3, centre read at start) in wsdr-studio's video
+  tap (fpvDROID's decoder since studio #73), live at 40 MS/s: locked in colour in 5 of 5 bursts (96 % of
+  lines). So did studio's own recording, decoded offline, and `wsdr_probe stream --bw 40 --dfir 40 --igi 0x3b`
+  recordings (3 of 3, 96 %).
+- **Recording trap:** `wsdr_probe stream` at 40 or 20 MS/s with `--bw 20 --dfir 20` (the BW20 DFIR) and CCA on
+  (the default; `--igi` alone does not turn it off) gave recordings that fpvDROID's and kepyur's decoders
+  acquired in colour in 6 of 24 bursts, though black and white locked. There the LA freezes in 120-sample runs
+  (3 µs at 40 MS/s; `RxSettings::wide` in src/receiver.h), and saturated colour turns them into false hsyncs.
+  One BW40 recording with AGC and the carrier 10 MHz off failed too; that case was not isolated. Record as the
+  Receiver does (`--bw 40 --dfir 40 --igi N --nocca`: either BW40 or CCA off avoids the freeze), or with
+  studio's ● Rec.
+- **Chroma gain on goggles** (HDZero goggles in analog mode, judged on their DVR, numbered bursts,
+  `--centre`): G 1.3 and 1.0 as much colour as these goggles show from this transmitter (still paler than a
+  real VTX); 0.7 paler, and once in 3 black and white (G scales the burst too, and their colour killer dropped
+  it). G stays 1.3. Hue drifts down the picture at every G.
 - **Goggles and the centre** (DVR): with the centre read at each start, 2 of 5 bursts were heavily speckled and
-  torn, one at the same G as a clean one; with `--centre`, none of 9.
+  torn, one at the same G as a clean one; with `--centre 15.2,21.2`, none of 9.
 
 ## Next steps
 - Goggles at 60 frames/s would need line sync during the frame copy (the CPU waits on the DDMA today);
