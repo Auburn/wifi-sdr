@@ -234,10 +234,10 @@ goggles. On goggles it looked much like colour but clearly sharper (table above)
   So did studio's own recording, decoded offline, and `wsdr_probe stream --bw 40 --dfir 40 --igi 0x3b`
   recordings (3 of 3, 96.5 %).
 - **Recording trap:** `wsdr_probe stream --rate 1 --bw 20 --dfir 20` (the BW20 DFIR at 40 MS/s), or with AGC,
-  gave recordings that fpvDROID's and kepyur's decoders acquired in colour in only 6 of 25 bursts, though
-  black and white locked. The LA freezes in 120-sample runs there (`RxSettings::wide` in src/receiver.h), and saturated
-  colour turns the frozen runs into hsync-wide dips below the sync threshold. Record as the Receiver does
-  (`--bw 40 --dfir 40` and a fixed `--igi`), or with studio's ● Rec.
+  gave recordings that fpvDROID's and kepyur's decoders acquired in colour in only 6 of 25 bursts, though black
+  and white locked. The LA freezes in 120-sample runs there (`RxSettings::wide` in src/receiver.h), and saturated
+  colour turns the frozen runs into hsync-wide dips below the sync threshold. Record as the Receiver does (`--bw
+  40 --dfir 40` and a fixed `--igi`), or with studio's ● Rec.
 - **Chroma gain on goggles** (HDZero goggles in analog mode, judged on their DVR, numbered bursts,
   `--centre`): G 1.3 and 1.0 as much colour as these goggles show from this transmitter (still paler than a
   real VTX); 0.7 paler, and once in 3 black and white (G scales the burst too, and their colour killer dropped
