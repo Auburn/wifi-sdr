@@ -184,8 +184,9 @@ burst 12, porch 8, picture 258, front porch 10], where the holds only lengthen t
   3.2 % down to 1.1 to 1.6 %. The old tears clustered at the top; the rest is even over the height.
 - **What remains:** about 1 frame in 8 still shows a thin noise band with the picture below it shifted, roughly
   every 100 ms. That fits beacons on the channel; not confirmed.
-- **Bench decode** (kepyur, gain 20, `results/sync-runs-ab.png`): lock unchanged (0.92 in black and white and
-  in colour; centre not recorded, see Colour in a digital decoder); colour hue and saturation unchanged. `--mid-grey --colour` drifts in hue in both layouts.
+- **Bench decode** (kepyur, gain 20, `results/sync-runs-ab.png`): lock unchanged (0.92 in black and white and in
+  colour; centre not recorded, see Colour in a digital decoder); colour hue and saturation unchanged.
+  `--mid-grey --colour` drifts in hue in both layouts.
 - **Cost:** the picture region grows to 33,988 bytes (copy 1142 µs), so the copy slot is 19 lines.
 - Line timing was never the cause: on our RX the sync edges jitter about 22 ns.
 
