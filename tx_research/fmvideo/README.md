@@ -35,8 +35,7 @@ in the sweep below, with the owner's OK), TX 8812BU 8-1, RX 8812BU 2-1, about 1 
   went from −19 dB to below −32 dB against the tone. Re-measured 2026-12-11 (mono, gain 20): `--centre 15.2,21.2`
   -33 dB on both runs, against -20 / -24 dB for the default (the LOK value, which varies between starts) and
   -27 dB at 15,20.86; brightness noise 1.1-2.6 dB lower than the default, the diagonal hatch gone. Per card, so
-  not a default: pass it with this card. On goggles it also makes runs consistent (Colour in a digital
-  decoder).
+  not a default: pass it with this card. On goggles it also makes runs consistent (Colour, 2026-12-13).
 
 ## TX gain (RF 0x00[4:0])
 The IDAC tone goes through the TX gain chain. `fwlok` tone (312.5 kHz, radius 14), RX 20 MS/s IGI 0x30, 1 m:
@@ -228,16 +227,18 @@ goggles. On goggles it looked much like colour but clearly sharper (table above)
   for ~0.8 dB more noise; no visible change in studio at gain 20.
 - **Circle centre:** the leftover carrier causes the hatch; see Colour NTSC for this card's `--centre`.
 
-## Colour in a digital decoder (2026-12-13)
+## Colour, 2026-12-13
 - **Decodes:** the colour test card (`wsdr_vtx --colour`, G 1.3, centre read at start) in wsdr-studio's video
-  tap (fpvDROID's decoder since studio #73), live at 40 MS/s: locked in colour in 5 of 5 bursts (lock 0.96).
-  So did studio's own recording, decoded offline, and `wsdr_probe stream --bw 40 --dfir 40 --igi 0x3b`
-  recordings (3 of 3, 96.5 %).
-- **Recording trap:** `wsdr_probe stream --rate 1 --bw 20 --dfir 20` (the BW20 DFIR at 40 MS/s), or with AGC,
-  gave recordings that fpvDROID's and kepyur's decoders acquired in colour in only 6 of 25 bursts, though black
-  and white locked. The LA freezes in 120-sample runs there (`RxSettings::wide` in src/receiver.h), and saturated
-  colour turns the frozen runs into hsync-wide dips below the sync threshold. Record as the Receiver does
-  (`--bw 40 --dfir 40` and a fixed `--igi`), or with studio's ● Rec.
+  tap (fpvDROID's decoder since studio #73), live at 40 MS/s: locked in colour in 5 of 5 bursts (96 % of
+  lines). So did studio's own recording, decoded offline, and `wsdr_probe stream --bw 40 --dfir 40 --igi 0x3b`
+  recordings (3 of 3, 96 %).
+- **Recording trap:** `wsdr_probe stream` at 40 or 20 MS/s with `--bw 20 --dfir 20` (the BW20 DFIR) and CCA on
+  (the default; `--igi` alone does not turn it off) gave recordings that fpvDROID's and kepyur's decoders
+  acquired in colour in 6 of 24 bursts, though black and white locked. There the LA freezes in 120-sample runs
+  (3 µs at 40 MS/s; `RxSettings::wide` in src/receiver.h), and saturated colour turns them into false hsyncs.
+  One BW40 recording with AGC and the carrier 10 MHz off failed too; that case was not isolated. Record as the
+  Receiver does (`--bw 40 --dfir 40 --igi N --nocca`: either BW40 or CCA off avoids the freeze), or with
+  studio's ● Rec.
 - **Chroma gain on goggles** (HDZero goggles in analog mode, judged on their DVR, numbered bursts,
   `--centre`): G 1.3 and 1.0 as much colour as these goggles show from this transmitter (still paler than a
   real VTX); 0.7 paler, and once in 3 black and white (G scales the burst too, and their colour killer dropped
