@@ -183,6 +183,46 @@ void test_recorder(const fs::path &dir) {
   check("Recorder: a stream gap ends the file before it",
         before && !at_gap && !after && gw.size() == 5 * kN && std::equal(gw.begin(), gw.end(), w.begin()) &&
             ri.dropped == 3 + 2 && slurp((dir / "gap.json").string()).find("before the gap") != std::string::npos);
+  // with the bank index (RecOpts::index): a gap and a restart do not end the file; the index has an entry per
+  // bank written, and the hole shows in seq
+  RecOpts io = opts((dir / "idx").string(), RecFormat::u64, false);
+  io.index = true;
+  io.mac = "00:11:22:33:44:55";
+  path = rec.start(io);
+  bool all = true;
+  std::vector<uint64_t> want;
+  for (size_t b = 0; b < 12; b++) {
+    while (rec.queued() == 8)
+      std::this_thread::yield();
+    BankMeta m;
+    m.gap = b == 5 ? 3 : 0;                 // three banks lost before bank 5
+    m.gen = b < 9 ? 1 : 2;                  // a restart before bank 9
+    m.seq = b < 9 ? b + (b >= 5 ? 3 : 0) : b - 9;
+    m.t_utc = 1000.0 + static_cast<double>(b);
+    m.gain_db = 30;
+    m.stale = b == 7;
+    all = all && rec.push(bank(b), 8 * kN, m);
+    want.insert(want.end(), w.begin() + b * kN, w.begin() + (b + 1) * kN);
+  }
+  rec.stop();
+  ri = rec.info();
+  const std::string ix = slurp((dir / "idx.banks").string()), ij = slurp((dir / "idx.json").string());
+  std::vector<RecBank> e(ix.size() / sizeof(RecBank));
+  std::memcpy(e.data(), ix.data(), e.size() * sizeof(RecBank));
+  check("Recorder: with the index a gap and a restart stay in the file",
+        all && words_of(path, RecFormat::u64) == want && ri.dropped == 3 && ix.size() == 12 * sizeof(RecBank) &&
+            e[4].seq == 4 && e[5].seq == 8 && e[8].gen == 1 && e[9].gen == 2 && e[9].seq == 0 && e[7].flags == 1 &&
+            e[6].flags == 0 && e[11].t_utc == 1011.0 && e[0].gain_db == 30 &&
+            ij.find("\"t_utc\":1000.000000") != std::string::npos && ij.find("\"mac\":\"00:11:22:33:44:55\"") != std::string::npos &&
+            ij.find("\"note\"") == std::string::npos);
+  io.format = RecFormat::sigmf;
+  bool refused = false;
+  try {
+    rec.start(io);
+  } catch (const std::runtime_error &) {
+    refused = true;
+  }
+  check("Recorder: the index is refused with sigmf", refused && !fs::exists(dir / "idx.sigmf-data"));
   // exclusive: a second recording at the same prefix fails with EEXIST and leaves the first intact
   RecOpts o = opts((dir / "async").string(), RecFormat::pk48, false);
   o.exclusive = true;

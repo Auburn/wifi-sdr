@@ -1,0 +1,9 @@
+bursts 280: symbols from 269, valid codewords throughout in 269 (15 single bits corrected), CRC right with one seed in 268
+that seed is the binding phrase's, with OTA version 3
+packet types: stick data 197, telemetry 71, sync 0, other 0
+  channel 1: median 532  min 531  max 534   (0..1023)
+  channel 2: median 517  min 515  max 519   (0..1023)
+  channel 3: median 1011  min 1011  max 1011   (0..1023)
+  channel 4: median 513  min 512  max 514   (0..1023)
+  channel 5 (bit 7): 0
+  switches by index (index:positions seen): 0:5  1:0  2:7  3:7  4:7  5:7  7:0

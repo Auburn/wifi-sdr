@@ -1,0 +1,723 @@
+devourer [I] USB adapter 6-1 locked for exclusive access
+devourer [I] Creating RtlJaguar2Device (PID 0xb812, chip-id 0x0a)
+devourer [I] USB device 0bda:b812
+devourer [I] Running USB bus at 5000MBit/s
+devourer [I] selected USB interface 0
+devourer [I] endpoint[0]: addr=0x84 attrs=0x2 bulk=1 in=1
+devourer [I] selected bulk IN endpoint: 0x84
+devourer [I] endpoint[1]: addr=0x5 attrs=0x2 bulk=1 in=0
+devourer [I] endpoint[2]: addr=0x6 attrs=0x2 bulk=1 in=0
+devourer [I] endpoint[3]: addr=0x87 attrs=0x3 bulk=0 in=1
+devourer [I] endpoint[4]: addr=0x8 attrs=0x2 bulk=1 in=0
+devourer [I] bulk OUT endpoints: 0x05 0x06 0x08 
+devourer [I] libusb_clear_halt(bulk IN 0x84) rc=0
+devourer [I] OutEpQueueSel(7), OutEpNumber(3)
+devourer [I] Boot from EFUSE, Autoload OK !
+devourer [I] Jaguar2: pre_init_system_cfg done
+devourer [I] Jaguar2: power-off (card-disable) sequence applied
+devourer [I] Jaguar2: power-on sequence complete (card active)
+devourer [I] Jaguar2 chip: 8822B cut=3 (UMC) 2T2R (SYS_CFG1=0x0c493d37)
+devourer [I] Jaguar2: init_system_cfg done (bw=1 cut=3)
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 3080 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 2552 bytes
+devourer [I] Jaguar2 DLFW: download OK, CPU enabled — polling FW boot
+devourer [I] Jaguar2 DLFW: FW ready (0x80 = 0xC078)
+devourer [I] RtlJaguar2Device: firmware booted (bw=1)
+devourer [I] Jaguar2: priority_queue_cfg done (rsvd_boundary=1938)
+devourer [I] Jaguar2: init_mac_cfg done
+devourer [I] Jaguar2: init_usb_cfg (RXDMA_MODE=0x0e, RX-agg EN)
+devourer [I] RtlJaguar2Device: MAC cfg + BB/RF enabled
+devourer [I] Jaguar2: EFUSE rfe_type=0x03
+devourer [I] bulk_send EP 5 OK 80 bytes
+devourer [I] bulk_send EP 5 OK 80 bytes
+devourer [I] Jaguar2: FW general/phydm info H2C sent (rfe=3 rf=2T2R cut=3 pkg=7 fw_txbuf_off=56 h2cq head=0x3e100 read=0x3e140 PENDING)
+devourer [I] Jaguar2: applying BB phy_reg (2984 words) + agc_tab (21368 words)
+devourer [I] Jaguar2: applying RF radioa (10638 words) + radiob (9234 words)
+devourer [I] Jaguar2: BB/AGC/RF tables applied (rfe_type=0x03)
+devourer [I] RtlJaguar2Device: PHY tables applied
+devourer [I] Jaguar2 kfree: power trim 2g=0 5g=0 (0x3EE=255)
+devourer [I] Jaguar2 kfree: PA bias path 0 = -1 (r51=3088 r52=508485 rf3f=699)
+devourer [I] Jaguar2 kfree: PA bias path 1 = 1 (r51=3088 r52=508485 rf3f=1723)
+devourer [I] Jaguar2: trx_mode configured (path=0x3)
+devourer [I] Jaguar2: channel set ch=36 bw=1 (rf18=0x10926)
+devourer [I] Jaguar2: LCK TIMEOUT (LO not locked!) (RF_A 0x18=18926 0x00=31dc0)
+devourer [I] Jaguar2 IQK done: LOK A/B fail=0/0 | TXK retry A/B=0/0 | RXK gs_retry A(g1=0 g2=0) B(g1=0 g2=0) 1shot_retry A(k1=0 k2=0) B(k1=0 k2=1) | RXK failcode A/B=0/0 (0=gs1,1=rxk1,2=rxk2; only meaningful if that step ran)
+devourer [I] Jaguar2: trx_mode configured (path=0x3)
+devourer [I] Jaguar2: TX/RX path re-asserted post-IQK
+devourer [I] Jaguar2: RFE init (chip-top mux, 0x1990=0xc30)
+devourer [I] Jaguar2: BF init (0x1c94=0xafffafff)
+devourer [I] Jaguar2/8822B: VHT TXAGC path 0: VHT1SS=41 VHT2SS=41 (lmt_vht=63)
+devourer [I] Jaguar2: TXAGC path 0 ch36 5G (g0): CCK=0 OFDM=43 HT1SS=22 HT2SS=22 (bw40_base=41)
+devourer [I] Jaguar2/8822B: VHT TXAGC path 1: VHT1SS=40 VHT2SS=40 (lmt_vht=63)
+devourer [I] Jaguar2: TXAGC path 1 ch36 5G (g0): CCK=0 OFDM=42 HT1SS=22 HT2SS=22 (bw40_base=40)
+devourer [I] Jaguar2: coex WL-only antenna grant applied (is_5g=1)
+devourer [I] Jaguar2: RX enabled (CR=0x06ff, RCR=0xf000002f, IGI=0x40)
+devourer [I] Jaguar2: ready for TX (monitor inject, ch=36)
+{"ev":"open","ok":1,"chip":"RTL8822B","mac":"40:a5:ef:51:56:61","cu":0,"superspeed":1,"min_rate_sel":1,"ship_us":0.0,"paths":2,"gain_max":49.4}
+{"ev":"status","state":"streaming","banks":4693,"restarts":0,"drops":0,"stale":0,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":180.0,"error":""}
+{"ev":"status","state":"streaming","banks":9576,"restarts":0,"drops":0,"stale":2,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":206.0,"error":""}
+{"ev":"status","state":"streaming","banks":14460,"restarts":0,"drops":0,"stale":2,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":206.0,"error":""}
+{"ev":"status","state":"streaming","banks":19343,"restarts":0,"drops":0,"stale":3,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":209.0,"error":""}
+receiver: RX-DMA stall; from the next start the chip frees it itself (an RX DMA pulse after 100 us)
+stream: bank 0: the chip pulsed its RX DMA to free a stalled packet (1 this run, 0 packets put back together)
+stream: bank 1 dropped (1 this run): skipped by the chip (it would have started too late)
+stream: the chip skipped 1 bank(s) before bank 2, too late for them (1 this run)
+{"ev":"status","state":"streaming","banks":23007,"restarts":1,"drops":1,"stale":4,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+stream: stray bank 4110 part 3 len 8166: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+stream: bank 4110: the chip pulsed its RX DMA to free a stalled packet (2 this run, 1 packets put back together)
+stream: bank 4110 dropped (2 this run): framing: bank 4110 part 3 len 192 desc a8.00.00.80.00.00.00.00.00.00.00.10 (the trailer after 3 of 4 data parts)
+stream: bank 4111 dropped (3 this run): skipped by the chip (it would have started too late)
+stream: the chip skipped 1 bank(s) before bank 4112, too late for them (2 this run)
+{"ev":"status","state":"streaming","banks":27888,"restarts":1,"drops":3,"stale":4,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+{"ev":"status","state":"streaming","banks":32771,"restarts":1,"drops":3,"stale":4,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+{"ev":"status","state":"streaming","banks":37654,"restarts":1,"drops":3,"stale":4,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+{"ev":"status","state":"streaming","banks":42538,"restarts":1,"drops":3,"stale":6,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+stream: stray bank 23780 part 3 len 8184: ba bf 04 2c 60 fb 00 00 c5 bf 03 1f e0 00 00 00 c5 bf 03 1f e0 00 00 00
+stream: bank 23780: the chip pulsed its RX DMA to free a stalled packet (3 this run, 1 packets put back together)
+stream: bank 23780 dropped (4 this run): framing: bank 23780 part 3 len 16384 desc e0.3f.00.80.00.00.00.00.00.00.00.10 + 8184 (not a pulse-freed packet)
+stream: the chip skipped 1 bank(s) before bank 23782, too late for them (3 this run)
+stream: stray bank 24078 part 2 len 9208: 87 2c 42 c9 0b 40 00 00 87 2c 42 c9 0b 40 00 00 ed 7f 42 87 13 0f 00 00
+stream: the chip skipped 1 bank(s) before bank 24080, too late for them (4 this run)
+{"ev":"status","state":"streaming","banks":47417,"restarts":1,"drops":7,"stale":8,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":276.0,"error":""}
+stream: stray bank 30398 part 3 len 13314: e0 3f 00 80 00 00 00 00 00 00 00 10 00 00 00 00 00 00 00 00 00 00 00 00
+stream: the chip skipped 1 bank(s) before bank 30400, too late for them (5 this run)
+stream: the chip skipped 1 bank(s) before bank 30405, too late for them (6 this run)
+{"ev":"status","state":"streaming","banks":52297,"restarts":1,"drops":10,"stale":9,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":57180,"restarts":1,"drops":10,"stale":9,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":62063,"restarts":1,"drops":10,"stale":9,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":66946,"restarts":1,"drops":10,"stale":9,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+stream: the chip skipped 1 bank(s) before bank 48578, too late for them (7 this run)
+{"ev":"status","state":"streaming","banks":71829,"restarts":1,"drops":11,"stale":10,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":76712,"restarts":1,"drops":11,"stale":10,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":81595,"restarts":1,"drops":11,"stale":10,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":86478,"restarts":1,"drops":11,"stale":10,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":91361,"restarts":1,"drops":11,"stale":10,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+stream: stray bank 73762 part 3 len 8612: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+stream: the chip skipped 1 bank(s) before bank 73764, too late for them (8 this run)
+{"ev":"status","state":"streaming","banks":96242,"restarts":1,"drops":13,"stale":11,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":101125,"restarts":1,"drops":13,"stale":11,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":106009,"restarts":1,"drops":13,"stale":11,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":110892,"restarts":1,"drops":13,"stale":11,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":115775,"restarts":1,"drops":13,"stale":11,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":120654,"restarts":1,"drops":17,"stale":12,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":125537,"restarts":1,"drops":17,"stale":12,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":130420,"restarts":1,"drops":17,"stale":12,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":135304,"restarts":1,"drops":17,"stale":12,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":140187,"restarts":1,"drops":17,"stale":12,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":145066,"restarts":1,"drops":21,"stale":13,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":149947,"restarts":1,"drops":23,"stale":13,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":154830,"restarts":1,"drops":23,"stale":13,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":159713,"restarts":1,"drops":23,"stale":13,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":164596,"restarts":1,"drops":23,"stale":14,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":169480,"restarts":1,"drops":23,"stale":14,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":174359,"restarts":1,"drops":27,"stale":15,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":179242,"restarts":1,"drops":27,"stale":15,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":184125,"restarts":1,"drops":27,"stale":16,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":189008,"restarts":1,"drops":27,"stale":16,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":193891,"restarts":1,"drops":27,"stale":16,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":198771,"restarts":1,"drops":31,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":203654,"restarts":1,"drops":31,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":208537,"restarts":1,"drops":31,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":213420,"restarts":1,"drops":31,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":218303,"restarts":1,"drops":31,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":223184,"restarts":1,"drops":33,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":228067,"restarts":1,"drops":33,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":232951,"restarts":1,"drops":33,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":237834,"restarts":1,"drops":33,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":242717,"restarts":1,"drops":33,"stale":17,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":247598,"restarts":1,"drops":35,"stale":18,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":252481,"restarts":1,"drops":35,"stale":18,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":257364,"restarts":1,"drops":35,"stale":18,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":262247,"restarts":1,"drops":35,"stale":18,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":267131,"restarts":1,"drops":35,"stale":18,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":272010,"restarts":1,"drops":39,"stale":20,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":276893,"restarts":1,"drops":39,"stale":20,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":281776,"restarts":1,"drops":39,"stale":20,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":286659,"restarts":1,"drops":39,"stale":20,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":291542,"restarts":1,"drops":39,"stale":20,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":296424,"restarts":1,"drops":41,"stale":22,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":301306,"restarts":1,"drops":42,"stale":23,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":306189,"restarts":1,"drops":42,"stale":23,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":311072,"restarts":1,"drops":42,"stale":23,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":315952,"restarts":1,"drops":45,"stale":25,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":320835,"restarts":1,"drops":45,"stale":25,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":325714,"restarts":1,"drops":49,"stale":27,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":330597,"restarts":1,"drops":49,"stale":27,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":335481,"restarts":1,"drops":49,"stale":27,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":340362,"restarts":1,"drops":51,"stale":28,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":345245,"restarts":1,"drops":51,"stale":28,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":350125,"restarts":1,"drops":54,"stale":30,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":355008,"restarts":1,"drops":54,"stale":30,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":359891,"restarts":1,"drops":54,"stale":30,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":364774,"restarts":1,"drops":54,"stale":30,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":369657,"restarts":1,"drops":54,"stale":30,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":374539,"restarts":1,"drops":56,"stale":32,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":379422,"restarts":1,"drops":56,"stale":32,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":384305,"restarts":1,"drops":56,"stale":32,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":389188,"restarts":1,"drops":56,"stale":32,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":394071,"restarts":1,"drops":56,"stale":32,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":398952,"restarts":1,"drops":58,"stale":35,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":403833,"restarts":1,"drops":60,"stale":35,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":408716,"restarts":1,"drops":60,"stale":35,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":413599,"restarts":1,"drops":60,"stale":35,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":418483,"restarts":1,"drops":60,"stale":35,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":423365,"restarts":1,"drops":61,"stale":36,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":428248,"restarts":1,"drops":61,"stale":36,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":433131,"restarts":1,"drops":61,"stale":36,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":438014,"restarts":1,"drops":61,"stale":37,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":442897,"restarts":1,"drops":61,"stale":37,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":447773,"restarts":1,"drops":68,"stale":38,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":452657,"restarts":1,"drops":68,"stale":40,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":457540,"restarts":1,"drops":68,"stale":40,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":462423,"restarts":1,"drops":68,"stale":40,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":467306,"restarts":1,"drops":68,"stale":41,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":472185,"restarts":1,"drops":72,"stale":42,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":477068,"restarts":1,"drops":72,"stale":42,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":481951,"restarts":1,"drops":72,"stale":42,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":486835,"restarts":1,"drops":72,"stale":42,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":491718,"restarts":1,"drops":72,"stale":42,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":496599,"restarts":1,"drops":74,"stale":43,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":501481,"restarts":1,"drops":75,"stale":44,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":506364,"restarts":1,"drops":75,"stale":44,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":511248,"restarts":1,"drops":75,"stale":44,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":516129,"restarts":1,"drops":77,"stale":45,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":521010,"restarts":1,"drops":79,"stale":46,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":283.0,"error":""}
+{"ev":"status","state":"streaming","banks":525891,"restarts":1,"drops":81,"stale":49,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":530775,"restarts":1,"drops":81,"stale":49,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":535655,"restarts":1,"drops":84,"stale":51,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":540536,"restarts":1,"drops":86,"stale":52,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":545419,"restarts":1,"drops":86,"stale":52,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":550293,"restarts":1,"drops":95,"stale":57,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":555172,"restarts":1,"drops":99,"stale":58,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":560056,"restarts":1,"drops":99,"stale":58,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":564939,"restarts":1,"drops":99,"stale":58,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":569822,"restarts":1,"drops":99,"stale":58,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 549494 dropped (100 this run): framing: bank 549494 part 3 len 192 desc a8.00.00.80.00.00.00.00.00.00.00.10 (the trailer after 3 of 4 data parts)
+{"ev":"status","state":"streaming","banks":574700,"restarts":1,"drops":104,"stale":61,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":579583,"restarts":1,"drops":104,"stale":61,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":584467,"restarts":1,"drops":104,"stale":61,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":589350,"restarts":1,"drops":104,"stale":62,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":594233,"restarts":1,"drops":104,"stale":62,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":599112,"restarts":1,"drops":108,"stale":64,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":603995,"restarts":1,"drops":108,"stale":64,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":608878,"restarts":1,"drops":108,"stale":64,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":613761,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":618644,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":623527,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":628411,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":633294,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":638177,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":643060,"restarts":1,"drops":108,"stale":65,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":647940,"restarts":1,"drops":112,"stale":67,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":652823,"restarts":1,"drops":112,"stale":68,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":657706,"restarts":1,"drops":112,"stale":68,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":662589,"restarts":1,"drops":112,"stale":68,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":667472,"restarts":1,"drops":112,"stale":68,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":672347,"restarts":1,"drops":120,"stale":70,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":677230,"restarts":1,"drops":120,"stale":70,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":682113,"restarts":1,"drops":120,"stale":70,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":686993,"restarts":1,"drops":124,"stale":72,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":691875,"restarts":1,"drops":124,"stale":72,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":696759,"restarts":1,"drops":124,"stale":72,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":701642,"restarts":1,"drops":124,"stale":72,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":706525,"restarts":1,"drops":124,"stale":73,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":711408,"restarts":1,"drops":124,"stale":73,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":716293,"restarts":1,"drops":124,"stale":73,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":721176,"restarts":1,"drops":124,"stale":73,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":726056,"restarts":1,"drops":127,"stale":76,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":730939,"restarts":1,"drops":127,"stale":76,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":735822,"restarts":1,"drops":127,"stale":76,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":740705,"restarts":1,"drops":127,"stale":76,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":745588,"restarts":1,"drops":127,"stale":76,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":750471,"restarts":1,"drops":128,"stale":77,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":755347,"restarts":1,"drops":135,"stale":78,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":760230,"restarts":1,"drops":135,"stale":78,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":765114,"restarts":1,"drops":135,"stale":78,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":769997,"restarts":1,"drops":135,"stale":78,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":774876,"restarts":1,"drops":140,"stale":79,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":779759,"restarts":1,"drops":140,"stale":79,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":784642,"restarts":1,"drops":140,"stale":79,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":789525,"restarts":1,"drops":140,"stale":79,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":794408,"restarts":1,"drops":140,"stale":79,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":799283,"restarts":1,"drops":148,"stale":82,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":804166,"restarts":1,"drops":148,"stale":82,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":809049,"restarts":1,"drops":148,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":813932,"restarts":1,"drops":148,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":818816,"restarts":1,"drops":148,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":823697,"restarts":1,"drops":150,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":828580,"restarts":1,"drops":150,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":833463,"restarts":1,"drops":150,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":838346,"restarts":1,"drops":150,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":843229,"restarts":1,"drops":150,"stale":83,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":848108,"restarts":1,"drops":154,"stale":84,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":852992,"restarts":1,"drops":154,"stale":85,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":857875,"restarts":1,"drops":154,"stale":85,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":862758,"restarts":1,"drops":154,"stale":85,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":867641,"restarts":1,"drops":154,"stale":85,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":872523,"restarts":1,"drops":158,"stale":87,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":877406,"restarts":1,"drops":158,"stale":87,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":882289,"restarts":1,"drops":158,"stale":87,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":887173,"restarts":1,"drops":158,"stale":87,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":892052,"restarts":1,"drops":162,"stale":87,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":896931,"restarts":1,"drops":166,"stale":89,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":901812,"restarts":1,"drops":168,"stale":90,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":906695,"restarts":1,"drops":168,"stale":90,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":911578,"restarts":1,"drops":168,"stale":90,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":916461,"restarts":1,"drops":168,"stale":90,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":921342,"restarts":1,"drops":170,"stale":91,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":926223,"restarts":1,"drops":172,"stale":93,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":931107,"restarts":1,"drops":172,"stale":93,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":935990,"restarts":1,"drops":172,"stale":93,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":940873,"restarts":1,"drops":172,"stale":93,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":945756,"restarts":1,"drops":172,"stale":94,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":950638,"restarts":1,"drops":173,"stale":94,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":955521,"restarts":1,"drops":173,"stale":95,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":960404,"restarts":1,"drops":173,"stale":95,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":965287,"restarts":1,"drops":173,"stale":95,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":970170,"restarts":1,"drops":173,"stale":96,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":975050,"restarts":1,"drops":176,"stale":98,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":979933,"restarts":1,"drops":176,"stale":98,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":984816,"restarts":1,"drops":176,"stale":98,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":989699,"restarts":1,"drops":177,"stale":98,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":994582,"restarts":1,"drops":177,"stale":99,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":999463,"restarts":1,"drops":179,"stale":100,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1004346,"restarts":1,"drops":179,"stale":100,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1009229,"restarts":1,"drops":179,"stale":100,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1014111,"restarts":1,"drops":180,"stale":100,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1018995,"restarts":1,"drops":180,"stale":100,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1023874,"restarts":1,"drops":184,"stale":102,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1028757,"restarts":1,"drops":184,"stale":102,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1033640,"restarts":1,"drops":184,"stale":102,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1038524,"restarts":1,"drops":184,"stale":102,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1043407,"restarts":1,"drops":184,"stale":102,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1048286,"restarts":1,"drops":188,"stale":105,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1053169,"restarts":1,"drops":188,"stale":105,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1058052,"restarts":1,"drops":188,"stale":105,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1062935,"restarts":1,"drops":188,"stale":105,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1067818,"restarts":1,"drops":188,"stale":105,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1072702,"restarts":1,"drops":189,"stale":106,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1077585,"restarts":1,"drops":189,"stale":106,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1082468,"restarts":1,"drops":189,"stale":106,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1087351,"restarts":1,"drops":189,"stale":106,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1092234,"restarts":1,"drops":189,"stale":106,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1097114,"restarts":1,"drops":192,"stale":107,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1101997,"restarts":1,"drops":192,"stale":107,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1106876,"restarts":1,"drops":196,"stale":109,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1111757,"restarts":1,"drops":198,"stale":110,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 1091473 dropped (200 this run): skipped by the chip (it would have started too late)
+{"ev":"status","state":"streaming","banks":1116638,"restarts":1,"drops":200,"stale":111,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1121519,"restarts":1,"drops":203,"stale":112,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1126401,"restarts":1,"drops":204,"stale":113,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1131280,"restarts":1,"drops":208,"stale":115,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1136159,"restarts":1,"drops":212,"stale":116,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1141040,"restarts":1,"drops":214,"stale":118,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1145923,"restarts":1,"drops":214,"stale":118,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1150806,"restarts":1,"drops":214,"stale":119,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1155690,"restarts":1,"drops":214,"stale":120,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1160573,"restarts":1,"drops":214,"stale":120,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1165456,"restarts":1,"drops":214,"stale":120,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1170339,"restarts":1,"drops":214,"stale":120,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1175220,"restarts":1,"drops":216,"stale":121,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1180103,"restarts":1,"drops":216,"stale":121,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1184986,"restarts":1,"drops":216,"stale":122,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1189869,"restarts":1,"drops":216,"stale":122,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1194753,"restarts":1,"drops":216,"stale":122,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1199634,"restarts":1,"drops":218,"stale":124,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1204517,"restarts":1,"drops":218,"stale":124,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1209400,"restarts":1,"drops":218,"stale":124,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1214283,"restarts":1,"drops":218,"stale":124,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1219166,"restarts":1,"drops":218,"stale":124,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1224046,"restarts":1,"drops":222,"stale":126,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1228929,"restarts":1,"drops":222,"stale":126,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1233812,"restarts":1,"drops":222,"stale":127,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1238695,"restarts":1,"drops":222,"stale":127,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1243578,"restarts":1,"drops":222,"stale":127,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1248457,"restarts":1,"drops":226,"stale":128,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1253340,"restarts":1,"drops":226,"stale":128,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1258223,"restarts":1,"drops":226,"stale":128,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1263106,"restarts":1,"drops":226,"stale":128,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1267989,"restarts":1,"drops":226,"stale":128,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1272871,"restarts":1,"drops":228,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1277754,"restarts":1,"drops":228,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1282637,"restarts":1,"drops":228,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1287520,"restarts":1,"drops":228,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1292403,"restarts":1,"drops":228,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1297285,"restarts":1,"drops":229,"stale":129,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1302168,"restarts":1,"drops":229,"stale":130,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1307052,"restarts":1,"drops":229,"stale":130,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1311935,"restarts":1,"drops":229,"stale":130,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1316818,"restarts":1,"drops":229,"stale":130,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1321697,"restarts":1,"drops":233,"stale":132,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1326580,"restarts":1,"drops":233,"stale":132,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1331463,"restarts":1,"drops":233,"stale":132,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1336346,"restarts":1,"drops":233,"stale":132,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1341229,"restarts":1,"drops":233,"stale":132,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1346109,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1350992,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1355875,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1360758,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1365641,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1370524,"restarts":1,"drops":237,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1375406,"restarts":1,"drops":238,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1380289,"restarts":1,"drops":238,"stale":134,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1385173,"restarts":1,"drops":238,"stale":135,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1390056,"restarts":1,"drops":238,"stale":135,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1394939,"restarts":1,"drops":238,"stale":135,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1399820,"restarts":1,"drops":240,"stale":136,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1404703,"restarts":1,"drops":240,"stale":136,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1409586,"restarts":1,"drops":240,"stale":136,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1414469,"restarts":1,"drops":240,"stale":136,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1419353,"restarts":1,"drops":240,"stale":136,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1424232,"restarts":1,"drops":244,"stale":137,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1429115,"restarts":1,"drops":244,"stale":137,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1433998,"restarts":1,"drops":244,"stale":137,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1438881,"restarts":1,"drops":244,"stale":137,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1443764,"restarts":1,"drops":244,"stale":137,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1448644,"restarts":1,"drops":248,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1453527,"restarts":1,"drops":248,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1458422,"restarts":1,"drops":248,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1463305,"restarts":1,"drops":248,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1468189,"restarts":1,"drops":248,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1473071,"restarts":1,"drops":249,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1477954,"restarts":1,"drops":249,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1482837,"restarts":1,"drops":249,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1487720,"restarts":1,"drops":249,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1492603,"restarts":1,"drops":249,"stale":140,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1497483,"restarts":1,"drops":252,"stale":142,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1502367,"restarts":1,"drops":252,"stale":142,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1507250,"restarts":1,"drops":252,"stale":142,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1512133,"restarts":1,"drops":252,"stale":142,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1517016,"restarts":1,"drops":252,"stale":142,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1521893,"restarts":1,"drops":258,"stale":144,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1526776,"restarts":1,"drops":258,"stale":144,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1531660,"restarts":1,"drops":258,"stale":144,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1536543,"restarts":1,"drops":258,"stale":144,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1541426,"restarts":1,"drops":258,"stale":144,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1546305,"restarts":1,"drops":262,"stale":145,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1551186,"restarts":1,"drops":264,"stale":147,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1556071,"restarts":1,"drops":264,"stale":147,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1560954,"restarts":1,"drops":264,"stale":147,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1565837,"restarts":1,"drops":264,"stale":147,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1570720,"restarts":1,"drops":264,"stale":147,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1575600,"restarts":1,"drops":267,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1580483,"restarts":1,"drops":267,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1585367,"restarts":1,"drops":267,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1590250,"restarts":1,"drops":267,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1595133,"restarts":1,"drops":267,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1600012,"restarts":1,"drops":271,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1604895,"restarts":1,"drops":271,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1609778,"restarts":1,"drops":271,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1614661,"restarts":1,"drops":271,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1619544,"restarts":1,"drops":271,"stale":148,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1624425,"restarts":1,"drops":273,"stale":149,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1629309,"restarts":1,"drops":273,"stale":149,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1634192,"restarts":1,"drops":273,"stale":149,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1639075,"restarts":1,"drops":273,"stale":149,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1643958,"restarts":1,"drops":273,"stale":149,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1648837,"restarts":1,"drops":277,"stale":151,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1653720,"restarts":1,"drops":277,"stale":151,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1658603,"restarts":1,"drops":277,"stale":151,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1663487,"restarts":1,"drops":277,"stale":151,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1668370,"restarts":1,"drops":277,"stale":151,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1673251,"restarts":1,"drops":279,"stale":152,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1678134,"restarts":1,"drops":279,"stale":152,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1683017,"restarts":1,"drops":279,"stale":152,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1687900,"restarts":1,"drops":279,"stale":152,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1692781,"restarts":1,"drops":281,"stale":152,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1697660,"restarts":1,"drops":286,"stale":154,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1702541,"restarts":1,"drops":288,"stale":154,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1707422,"restarts":1,"drops":290,"stale":155,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1712305,"restarts":1,"drops":290,"stale":155,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1717189,"restarts":1,"drops":290,"stale":156,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1722063,"restarts":1,"drops":299,"stale":164,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 1704242 dropped (300 this run): framing: bank 1704242 part 3 len 16384 desc 00.00.00.00.00.00.00.00.00.00.00.00 + 124 (not a pulse-freed packet)
+{"ev":"status","state":"streaming","banks":1726944,"restarts":1,"drops":301,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1731827,"restarts":1,"drops":301,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1736710,"restarts":1,"drops":301,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1741593,"restarts":1,"drops":301,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1746476,"restarts":1,"drops":301,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1751358,"restarts":1,"drops":303,"stale":165,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1756241,"restarts":1,"drops":303,"stale":166,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1761124,"restarts":1,"drops":303,"stale":167,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1766007,"restarts":1,"drops":303,"stale":167,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1770890,"restarts":1,"drops":303,"stale":168,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1775771,"restarts":1,"drops":306,"stale":170,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1780652,"restarts":1,"drops":308,"stale":171,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1785535,"restarts":1,"drops":308,"stale":171,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1790418,"restarts":1,"drops":308,"stale":171,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1795301,"restarts":1,"drops":308,"stale":171,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1800184,"restarts":1,"drops":308,"stale":172,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1805067,"restarts":1,"drops":308,"stale":172,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1809950,"restarts":1,"drops":308,"stale":172,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1814834,"restarts":1,"drops":308,"stale":172,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1819717,"restarts":1,"drops":308,"stale":172,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1824598,"restarts":1,"drops":310,"stale":173,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1829481,"restarts":1,"drops":310,"stale":173,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1834364,"restarts":1,"drops":310,"stale":173,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1839247,"restarts":1,"drops":310,"stale":173,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1844130,"restarts":1,"drops":310,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1849012,"restarts":1,"drops":311,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1853896,"restarts":1,"drops":311,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1858779,"restarts":1,"drops":311,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1863662,"restarts":1,"drops":311,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1868546,"restarts":1,"drops":311,"stale":175,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1873427,"restarts":1,"drops":313,"stale":176,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1878310,"restarts":1,"drops":313,"stale":176,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1883193,"restarts":1,"drops":313,"stale":176,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1888076,"restarts":1,"drops":313,"stale":177,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1892959,"restarts":1,"drops":313,"stale":177,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1897839,"restarts":1,"drops":316,"stale":179,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1902722,"restarts":1,"drops":316,"stale":180,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1907606,"restarts":1,"drops":316,"stale":180,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1912489,"restarts":1,"drops":316,"stale":180,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1917372,"restarts":1,"drops":316,"stale":180,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1922253,"restarts":1,"drops":318,"stale":182,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1927136,"restarts":1,"drops":318,"stale":182,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1932020,"restarts":1,"drops":318,"stale":182,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1936901,"restarts":1,"drops":320,"stale":183,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1941784,"restarts":1,"drops":320,"stale":183,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1946663,"restarts":1,"drops":324,"stale":184,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1951546,"restarts":1,"drops":324,"stale":184,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1956429,"restarts":1,"drops":324,"stale":184,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1961314,"restarts":1,"drops":324,"stale":184,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1966197,"restarts":1,"drops":324,"stale":184,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1971079,"restarts":1,"drops":325,"stale":185,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1975960,"restarts":1,"drops":327,"stale":186,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1980843,"restarts":1,"drops":327,"stale":186,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1985722,"restarts":1,"drops":331,"stale":187,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1990606,"restarts":1,"drops":331,"stale":187,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":1995489,"restarts":1,"drops":331,"stale":187,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2000369,"restarts":1,"drops":334,"stale":189,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2005252,"restarts":1,"drops":334,"stale":189,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2010135,"restarts":1,"drops":334,"stale":189,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2015018,"restarts":1,"drops":334,"stale":190,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2019901,"restarts":1,"drops":334,"stale":190,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2024783,"restarts":1,"drops":335,"stale":192,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2029666,"restarts":1,"drops":335,"stale":192,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2034549,"restarts":1,"drops":335,"stale":193,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2039433,"restarts":1,"drops":335,"stale":193,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2044316,"restarts":1,"drops":335,"stale":193,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2049196,"restarts":1,"drops":338,"stale":194,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2054080,"restarts":1,"drops":338,"stale":194,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2058960,"restarts":1,"drops":340,"stale":195,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2063844,"restarts":1,"drops":340,"stale":195,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2068727,"restarts":1,"drops":340,"stale":196,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2073606,"restarts":1,"drops":344,"stale":198,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2078489,"restarts":1,"drops":344,"stale":198,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2083372,"restarts":1,"drops":344,"stale":198,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2088255,"restarts":1,"drops":344,"stale":198,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2093138,"restarts":1,"drops":344,"stale":198,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2098019,"restarts":1,"drops":346,"stale":199,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2102902,"restarts":1,"drops":346,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2107786,"restarts":1,"drops":346,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2112669,"restarts":1,"drops":346,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2117552,"restarts":1,"drops":346,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2122433,"restarts":1,"drops":348,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2127316,"restarts":1,"drops":348,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2132199,"restarts":1,"drops":348,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2137082,"restarts":1,"drops":348,"stale":200,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2141967,"restarts":1,"drops":348,"stale":201,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2146846,"restarts":1,"drops":352,"stale":205,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2151729,"restarts":1,"drops":352,"stale":205,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2156610,"restarts":1,"drops":354,"stale":208,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2161492,"restarts":1,"drops":355,"stale":209,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2166375,"restarts":1,"drops":355,"stale":210,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 2149724: the chip pulsed its RX DMA to free a stalled packet (200 this run, 105 packets put back together)
+{"ev":"status","state":"streaming","banks":2171256,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2176140,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2181023,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2185907,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2190790,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2195673,"restarts":1,"drops":357,"stale":211,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2200550,"restarts":1,"drops":363,"stale":213,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2205434,"restarts":1,"drops":363,"stale":213,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2210317,"restarts":1,"drops":363,"stale":213,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2215197,"restarts":1,"drops":366,"stale":214,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2220076,"restarts":1,"drops":370,"stale":217,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2224956,"restarts":1,"drops":373,"stale":219,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2229839,"restarts":1,"drops":373,"stale":219,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2234723,"restarts":1,"drops":373,"stale":219,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2239602,"restarts":1,"drops":377,"stale":220,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2244486,"restarts":1,"drops":377,"stale":220,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2249367,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2254250,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2259133,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2264016,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2268899,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2273783,"restarts":1,"drops":379,"stale":221,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2278664,"restarts":1,"drops":381,"stale":222,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2283543,"restarts":1,"drops":385,"stale":223,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2288423,"restarts":1,"drops":388,"stale":225,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2293304,"restarts":1,"drops":390,"stale":225,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2298183,"restarts":1,"drops":394,"stale":227,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2303065,"restarts":1,"drops":396,"stale":228,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2307945,"restarts":1,"drops":399,"stale":228,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 2287248 dropped (400 this run): framing: bank 2287248 part 3 len 192 desc a8.00.00.80.00.00.00.00.00.00.00.10 (the trailer after 3 of 4 data parts)
+{"ev":"status","state":"streaming","banks":2312826,"restarts":1,"drops":401,"stale":229,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2317709,"restarts":1,"drops":401,"stale":230,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2322588,"restarts":1,"drops":405,"stale":232,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2327471,"restarts":1,"drops":405,"stale":232,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2332353,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2337236,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2342119,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2347002,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2351885,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2356768,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2361653,"restarts":1,"drops":407,"stale":235,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2366534,"restarts":1,"drops":409,"stale":236,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2371417,"restarts":1,"drops":409,"stale":236,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2376295,"restarts":1,"drops":414,"stale":237,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2381178,"restarts":1,"drops":414,"stale":237,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2386061,"restarts":1,"drops":414,"stale":237,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2390943,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2395826,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2400709,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2405592,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2410475,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2415358,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2420242,"restarts":1,"drops":416,"stale":238,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2425123,"restarts":1,"drops":418,"stale":239,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2430006,"restarts":1,"drops":418,"stale":239,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2434889,"restarts":1,"drops":418,"stale":239,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2439772,"restarts":1,"drops":418,"stale":239,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2444655,"restarts":1,"drops":418,"stale":240,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2449537,"restarts":1,"drops":419,"stale":241,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2454420,"restarts":1,"drops":419,"stale":242,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2459303,"restarts":1,"drops":419,"stale":242,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2464186,"restarts":1,"drops":419,"stale":242,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2469070,"restarts":1,"drops":419,"stale":242,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2473952,"restarts":1,"drops":420,"stale":243,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2478835,"restarts":1,"drops":420,"stale":243,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2483718,"restarts":1,"drops":420,"stale":244,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2488601,"restarts":1,"drops":420,"stale":244,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2493485,"restarts":1,"drops":420,"stale":244,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2498362,"restarts":1,"drops":425,"stale":246,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2503246,"restarts":1,"drops":425,"stale":246,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2508129,"restarts":1,"drops":425,"stale":246,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2513012,"restarts":1,"drops":425,"stale":246,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2517895,"restarts":1,"drops":425,"stale":246,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2522776,"restarts":1,"drops":427,"stale":247,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2527659,"restarts":1,"drops":427,"stale":247,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2532542,"restarts":1,"drops":427,"stale":247,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2537427,"restarts":1,"drops":427,"stale":247,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2542310,"restarts":1,"drops":427,"stale":247,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2547191,"restarts":1,"drops":429,"stale":248,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2552073,"restarts":1,"drops":430,"stale":248,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2556956,"restarts":1,"drops":430,"stale":249,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2561840,"restarts":1,"drops":430,"stale":249,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2566723,"restarts":1,"drops":430,"stale":249,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2571606,"restarts":1,"drops":430,"stale":249,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2576487,"restarts":1,"drops":432,"stale":250,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2581370,"restarts":1,"drops":432,"stale":250,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2586253,"restarts":1,"drops":432,"stale":251,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2591136,"restarts":1,"drops":432,"stale":252,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2596020,"restarts":1,"drops":432,"stale":252,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2600901,"restarts":1,"drops":434,"stale":253,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2605784,"restarts":1,"drops":434,"stale":253,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2610667,"restarts":1,"drops":434,"stale":253,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2615550,"restarts":1,"drops":434,"stale":253,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2620433,"restarts":1,"drops":434,"stale":253,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2625315,"restarts":1,"drops":435,"stale":254,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2630199,"restarts":1,"drops":435,"stale":254,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2635082,"restarts":1,"drops":435,"stale":255,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2639965,"restarts":1,"drops":435,"stale":255,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2644848,"restarts":1,"drops":435,"stale":255,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2649729,"restarts":1,"drops":437,"stale":257,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2654612,"restarts":1,"drops":437,"stale":257,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2659495,"restarts":1,"drops":437,"stale":257,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2664379,"restarts":1,"drops":437,"stale":257,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2669262,"restarts":1,"drops":437,"stale":258,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2674143,"restarts":1,"drops":439,"stale":259,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2679026,"restarts":1,"drops":439,"stale":260,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2683909,"restarts":1,"drops":439,"stale":261,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2688792,"restarts":1,"drops":439,"stale":261,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2693675,"restarts":1,"drops":439,"stale":261,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2698556,"restarts":1,"drops":441,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2703440,"restarts":1,"drops":441,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2708323,"restarts":1,"drops":441,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2713206,"restarts":1,"drops":441,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2718089,"restarts":1,"drops":441,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2722970,"restarts":1,"drops":443,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2727853,"restarts":1,"drops":443,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2732736,"restarts":1,"drops":443,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2737619,"restarts":1,"drops":443,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2742503,"restarts":1,"drops":443,"stale":262,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2747381,"restarts":1,"drops":448,"stale":265,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2752262,"restarts":1,"drops":450,"stale":266,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2757145,"restarts":1,"drops":450,"stale":266,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2762028,"restarts":1,"drops":450,"stale":266,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2766911,"restarts":1,"drops":450,"stale":267,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2771793,"restarts":1,"drops":452,"stale":268,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2776672,"restarts":1,"drops":456,"stale":270,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2781555,"restarts":1,"drops":456,"stale":271,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2786438,"restarts":1,"drops":456,"stale":271,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2791321,"restarts":1,"drops":456,"stale":271,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2796204,"restarts":1,"drops":456,"stale":271,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2801083,"restarts":1,"drops":460,"stale":272,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2805966,"restarts":1,"drops":460,"stale":272,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2810849,"restarts":1,"drops":460,"stale":272,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2815732,"restarts":1,"drops":460,"stale":273,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2820616,"restarts":1,"drops":460,"stale":273,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2825497,"restarts":1,"drops":462,"stale":274,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2830380,"restarts":1,"drops":462,"stale":274,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2835263,"restarts":1,"drops":462,"stale":274,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2840146,"restarts":1,"drops":462,"stale":274,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2845029,"restarts":1,"drops":462,"stale":274,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2849910,"restarts":1,"drops":464,"stale":275,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2854793,"restarts":1,"drops":464,"stale":275,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2859676,"restarts":1,"drops":464,"stale":275,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2864557,"restarts":1,"drops":466,"stale":276,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2869440,"restarts":1,"drops":468,"stale":277,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2874321,"restarts":1,"drops":470,"stale":278,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2879196,"restarts":1,"drops":478,"stale":282,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2884079,"restarts":1,"drops":478,"stale":282,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2888960,"restarts":1,"drops":480,"stale":282,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2893838,"restarts":1,"drops":485,"stale":285,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2898719,"restarts":1,"drops":487,"stale":286,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2903594,"restarts":1,"drops":495,"stale":290,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2908477,"restarts":1,"drops":495,"stale":290,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2913359,"restarts":1,"drops":496,"stale":293,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2918240,"restarts":1,"drops":498,"stale":294,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"status","state":"streaming","banks":2923124,"restarts":1,"drops":498,"stale":294,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+stream: bank 2903713 dropped (500 this run): skipped by the chip (it would have started too late)
+{"ev":"status","state":"streaming","banks":2928005,"restarts":1,"drops":500,"stale":294,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":284.0,"error":""}
+{"ev":"holes","n":1,"min_ms":249.44,"med_ms":249.44,"p95_ms":249.44,"max_ms":249.44}
+{"ev":"rxtest","banks":2928006,"msps":39.97,"gens":2,"restarts":1,"drops":500,"gap_banks":500,"gap_events":280,"seq_bad":0,"stale":294,"stale_seen":294,"stalls":0,"rxdma_stalls":1,"rxdma_pulses":278,"gain_retries":0,"sink_mean_us":1.22,"sink_max_us":188.9,"stamp_err_max_us":28.1,"stamp_age_max_us":3272.5,"t_utc_first":1797246247.689213,"state":"closed","gave_up":"none","error":"","last_fault":"stream fault (restarting): RX-DMA stall: no packet within timeout (bank 21586 part 3); now 5865235 r294 02012008 r7c0 800000cb"}

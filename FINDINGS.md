@@ -800,6 +800,74 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
 - Back-pressure: page pauses up to ~50 ms cost nothing at 40 MS/s (the ring holds them); 100 ms ones dropped
   ~290 banks each, 0 seq errors, no restart. On USB 2 the link probe picks the same rate as natively.
 
+### Two adapters at once (2 x 8812BU on one host, 2026-12-14, `evidence/dual-adapter/`)
+For receivers that run one decoder per adapter and merge the decoded frames (diversity). Passive: access points
+on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:51:56:61 sat on the stalling port
+(bus 6), B 98:6e:e8:20:8a:be on bus 8; 40 MS/s. Each adapter in its own `wsdr_rxtest --rec` process;
+`tools/pair_check.py` finds the same frames in both recordings and compares.
+- **Capture time (`BankMeta::t_utc`): the same sample agrees between the two adapters to +-26 us. MEASURED.**
+  31 separate recordings of 3 s over an hour (each a fresh open, so a fresh clock anchor), 5 GHz and 2.4 GHz:
+  the mean difference of a recording was between -3.4 and +4.2 us, its spread 7-11 us (sd), and the extremes of
+  all of them -26.2 / +25.3 us. The same in a run's first 100 ms, after a restart, and across holes. A search
+  +-13 ms wide found no second population. So frames of 11-17 ms can be paired by `t_utc` alone on one host;
+  between hosts the difference is the hosts' clock error.
+- **Holes are where the index says. MEASURED.** With B's sink put to sleep 30 ms every second (19 holes of 97-98
+  banks, 1859 banks lost in 20 s) the two sample counters (`seq` x 8192) stayed on one line to 13 samples (sd)
+  through all of them, and `t_utc` stepped over each hole by its length to 0.2 us. One bank off would be 8192.
+- **The crystals: A runs 12.2-13.5 ppm slower than B, the same on the sample clock and on the carrier. MEASURED.**
+  The sample counters drift apart by -12.25 ppm (~490 samples a second at 40 MS/s); the carrier offset between
+  the two (+63.5 kHz at 5190 MHz, +29.7 kHz at 2422 MHz) is -12.23 ppm and -12.28 ppm of the centre. The two
+  figures agreed within 0.06 ppm in 11 of 11 recordings (0.02 typical; 3 s each): LO and ADC clock are one crystal, so one
+  number corrects both. Drift, both adapters warm: -13.46 ppm at 10:10 UTC, about -12.4 from 10:26 to 10:46, -12.25 at 11:12,
+  and 0.1 ppm up and down between recordings a minute apart. Not measured: a cold start.
+- **A second adapter streaming costs the first nothing. MEASURED,** 10 min each at 40 MS/s on bus 8: alone 1
+  restart, 5 banks dropped, 2 stale; with A streaming beside it 1 restart, 4 dropped, 2 stale. Then both for
+  30 min: B 1 restart, 10 banks dropped (6 holes), 3 stale of 8 788 446 banks; A, on the stalling port, 1
+  restart, 1603 dropped (899 holes), 903 stale, 914 RX-DMA pulses, and still streaming at the end. "No fault at
+  all in 30 minutes" is not met by one adapter either: each of B's three runs had one RX-DMA stall the pulse
+  did not free (at 115, 417 and 186 s; a 250 ms hole) and 2-7 that it did, so bus 8 stalls too, about 100
+  times less often than bus 6. A decoder has to take holes anyway.
+  **On bus 2 + bus 8 the pair then ran 30 min with no fault at all** (the adapters replugged and swapped: A
+  now on bus 8, B on bus 2; `h1/bus2-30min.log`, `h1/bus8-with-bus2-30min.log`): 8 789 656 and 8 789 525
+  banks, no restart, no bank dropped, none stale, no RX-DMA stall or pulse on either. One run; whether bus
+  8's earlier stalls went with the adapter, the plug or chance is not known.
+- **Bursts at 0 Hz in both adapters at once** (within +-0.6 MHz of DC, 6-10x the noise, a few a second, with no
+  carrier offset between the adapters, so not a signal that came through the mixers). They mark time as well as
+  a frame does; a carrier-offset estimate has to leave the middle 2 MHz out or it reads 0 Hz. Not explained.
+- **Two adjacent spans follow a hopping link across 80 MHz. MEASURED** on an ExpressLRS link (50 Hz, 10 mW, its
+  receiver answering), adapters at 2422 and 2462 MHz (2402-2482), 6 s (`evidence/dual-adapter/elrs/`,
+  `hopscan.py`, `hopfine.py`): 142 of 147 hops seen (131 in both of their slots); the 5 others are what the
+  two channels below 2402 MHz would give (2 of 80: 3.7 expected). Packet interval 20.0002 ms, a hop every 2
+  slots, the receiver's answer in one slot of 4, 78 channels seen, 2402.4 to 2479.4 MHz. Against the link's
+  one slot grid the two adapters' burst starts sit at +2.2 and -1.1 us (sd 8.7 us each, extremes -21 / +22
+  us): the capture times agree in this layout as they do on one channel. Level over the span: within 2 dB to
+  +-17 MHz, 2-7 dB down in the last 2 MHz. Both adapters on the better ports (bus 2, bus 8): no bank lost.
+- **The ExpressLRS packets decode, stick values and all. MEASURED** on the same 6 s (`elrs_decode.py`,
+  `elrs/decode.txt`, `elrs/sticks.csv`): of 290 bursts 276 gave 8 bytes whose 14-bit CRC is right with one
+  seed, and that seed is the one the link's binding phrase gives (OTA version 3): 205 stick packets, 69
+  telemetry, 2 sync. The 50 Hz mode is LoRa SF8 at 812.5 kHz, sync symbols 8 and 16, 18 payload symbols, in
+  the SX1280's "long interleaved" 4/8 coding, which the data sheet does not describe. Found here from the
+  parity relations between the bits (each codeword showed its 14 weight-4 checks): take symbol value - 1,
+  drop the 2 low bits of the first 8 symbols, Gray-map (v ^ v>>1), and string the bits of all 18 symbols
+  together low bit first; bit b of codeword c is then number 16*b + c (all 16 codewords' first bits, then
+  their second...). The codewords are LoRa's Hamming(8,4), two a byte with the low half first, and the
+  whitening is LoRa's. Only this mode tried: other rates use other SF and lengths.
+  Checked against the handset: a second 6 s with the throttle moved from low to high and channel 6 flipped
+  (`elrs/decode-thr-high.txt`) gave channel 3 = 1011 where it was 12, and the first round-robin switch = 5
+  where it was 0; channels 1, 2, 4 (532, 517, 513) and the other switches the same in both.
+  **The 250 Hz mode decodes by the same rule** (`elrs/decode-250hz.txt`): SF6, 22 payload symbols, none
+  short of bits, and two extra up-chirps of value 1 between the down-chirps and the payload (as Roesler et
+  al. 2026 report for SF5/6). 1234 of 1287 bursts with the CRC right, the same stick values; a hop every 4
+  packets, one packet in 4 from the receiver. 294 of 329 hops seen in all 4 slots, 34 in some, 1 in none.
+  The partly seen hops sit within 4 MHz of the lower adapter's centre (25 of 34; 4 at the upper's): the
+  burst finder's weakness there, not looked into.
+- **A signal up to 2 MHz outside a 40 MS/s span folds in only ~12 dB down** (same run: every burst on 2440.4
+  and 2441.4 MHz, 1.6 and 0.6 MHz below the upper adapter's span, also showed at 2480.4 and 2481.4 in it, 8 of
+  8; and the mirror case in the lower adapter). With two spans side by side the other adapter tells which is
+  real.
+- **Recording to /dev/shm** made the sink stall up to 12 ms in one 12 s run (229 banks lost on bus 8, which
+  loses none otherwise); 3 s recordings lost none. Treat a tmpfs as a slow disk once the page cache is full.
+
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
    0x880 (`docs/la-capture.md`). Conflicting; test both. **Resolved (8822B):** both are live.

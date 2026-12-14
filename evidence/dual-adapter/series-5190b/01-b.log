@@ -1,0 +1,99 @@
+devourer [I] USB adapter 8-1 locked for exclusive access
+devourer [I] Creating RtlJaguar2Device (PID 0xb812, chip-id 0x0a)
+devourer [I] USB device 0bda:b812
+devourer [I] Running USB bus at 5000MBit/s
+devourer [I] selected USB interface 0
+devourer [I] endpoint[0]: addr=0x84 attrs=0x2 bulk=1 in=1
+devourer [I] selected bulk IN endpoint: 0x84
+devourer [I] endpoint[1]: addr=0x5 attrs=0x2 bulk=1 in=0
+devourer [I] endpoint[2]: addr=0x6 attrs=0x2 bulk=1 in=0
+devourer [I] endpoint[3]: addr=0x87 attrs=0x3 bulk=0 in=1
+devourer [I] endpoint[4]: addr=0x8 attrs=0x2 bulk=1 in=0
+devourer [I] bulk OUT endpoints: 0x05 0x06 0x08 
+devourer [I] libusb_clear_halt(bulk IN 0x84) rc=0
+devourer [I] OutEpQueueSel(7), OutEpNumber(3)
+devourer [I] Boot from EFUSE, Autoload OK !
+devourer [I] Jaguar2: pre_init_system_cfg done
+devourer [I] Jaguar2: power-off (card-disable) sequence applied
+devourer [I] Jaguar2: power-on sequence complete (card active)
+devourer [I] Jaguar2 chip: 8822B cut=3 (UMC) 2T2R (SYS_CFG1=0x0c493d37)
+devourer [I] Jaguar2: init_system_cfg done (bw=1 cut=3)
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 3080 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 4144 bytes
+devourer [I] bulk_send EP 5 OK 2552 bytes
+devourer [I] Jaguar2 DLFW: download OK, CPU enabled — polling FW boot
+devourer [I] Jaguar2 DLFW: FW ready (0x80 = 0xC078)
+devourer [I] RtlJaguar2Device: firmware booted (bw=1)
+devourer [I] Jaguar2: priority_queue_cfg done (rsvd_boundary=1938)
+devourer [I] Jaguar2: init_mac_cfg done
+devourer [I] Jaguar2: init_usb_cfg (RXDMA_MODE=0x0e, RX-agg EN)
+devourer [I] RtlJaguar2Device: MAC cfg + BB/RF enabled
+devourer [I] Jaguar2: EFUSE rfe_type=0x03
+devourer [I] bulk_send EP 5 OK 80 bytes
+devourer [I] bulk_send EP 5 OK 80 bytes
+devourer [I] Jaguar2: FW general/phydm info H2C sent (rfe=3 rf=2T2R cut=3 pkg=7 fw_txbuf_off=56 h2cq head=0x3e100 read=0x3e140 PENDING)
+devourer [I] Jaguar2: applying BB phy_reg (2984 words) + agc_tab (21368 words)
+devourer [I] Jaguar2: applying RF radioa (10638 words) + radiob (9234 words)
+devourer [I] Jaguar2: BB/AGC/RF tables applied (rfe_type=0x03)
+devourer [I] RtlJaguar2Device: PHY tables applied
+devourer [I] Jaguar2 kfree: power trim 2g=0 5g=0 (0x3EE=255)
+devourer [I] Jaguar2 kfree: PA bias path 0 = 1 (r51=3088 r52=508485 rf3f=1723)
+devourer [I] Jaguar2 kfree: PA bias path 1 = 0 (r51=3088 r52=508485 rf3f=1211)
+devourer [I] Jaguar2: trx_mode configured (path=0x3)
+devourer [I] Jaguar2: channel set ch=36 bw=1 (rf18=0x10926)
+devourer [I] Jaguar2: LCK TIMEOUT (LO not locked!) (RF_A 0x18=18926 0x00=31e40)
+devourer [I] Jaguar2 IQK done: LOK A/B fail=0/0 | TXK retry A/B=0/0 | RXK gs_retry A(g1=0 g2=0) B(g1=0 g2=0) 1shot_retry A(k1=0 k2=0) B(k1=0 k2=0) | RXK failcode A/B=0/0 (0=gs1,1=rxk1,2=rxk2; only meaningful if that step ran)
+devourer [I] Jaguar2: trx_mode configured (path=0x3)
+devourer [I] Jaguar2: TX/RX path re-asserted post-IQK
+devourer [I] Jaguar2: RFE init (chip-top mux, 0x1990=0xc30)
+devourer [I] Jaguar2: BF init (0x1c94=0xafffafff)
+devourer [I] Jaguar2/8822B: VHT TXAGC path 0: VHT1SS=35 VHT2SS=35 (lmt_vht=63)
+devourer [I] Jaguar2: TXAGC path 0 ch36 5G (g0): CCK=0 OFDM=38 HT1SS=22 HT2SS=22 (bw40_base=35)
+devourer [I] Jaguar2/8822B: VHT TXAGC path 1: VHT1SS=40 VHT2SS=40 (lmt_vht=63)
+devourer [I] Jaguar2: TXAGC path 1 ch36 5G (g0): CCK=0 OFDM=43 HT1SS=22 HT2SS=22 (bw40_base=40)
+devourer [I] Jaguar2: coex WL-only antenna grant applied (is_5g=1)
+devourer [I] Jaguar2: RX enabled (CR=0x06ff, RCR=0xf000002f, IGI=0x40)
+devourer [I] Jaguar2: ready for TX (monitor inject, ch=36)
+{"ev":"open","ok":1,"chip":"RTL8822B","mac":"98:6e:e8:20:8a:be","cu":0,"superspeed":1,"min_rate_sel":1,"ship_us":0.0,"paths":2,"gain_max":49.4}
+{"ev":"status","state":"streaming","banks":4695,"restarts":0,"drops":0,"stale":0,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":177.0,"error":""}
+{"ev":"status","state":"streaming","banks":9578,"restarts":0,"drops":0,"stale":0,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":177.0,"error":""}
+{"ev":"status","state":"streaming","banks":14461,"restarts":0,"drops":0,"stale":0,"channel":38,"width":40,"centre":5190000000,"fs":40000000,"gapped":0,"ship_max_us":177.0,"error":""}
+{"ev":"rec","ok":1,"file":"/dev/shm/wsdr-dual/b.cs16","samples":118472704,"dropped":0,"error":""}
+{"ev":"rxtest","banks":14462,"msps":39.49,"gens":1,"restarts":0,"drops":0,"gap_banks":0,"gap_events":0,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":5.22,"sink_max_us":64.6,"stamp_err_max_us":22.2,"stamp_age_max_us":1424.3,"t_utc_first":1797245344.315356,"state":"closed","gave_up":"none","error":"","last_fault":""}

@@ -14,6 +14,7 @@
 #include <system_error>
 
 #include "pk48.h"
+#include "receiver.h"
 #include "stream88xx.h"
 #include "stream_cu.h"
 
@@ -112,6 +113,8 @@ void RecFile::open(const RecOpts &o) {
   const bool iq = o.format == RecFormat::cs16 || o.format == RecFormat::sigmf;
   if (o.prefix.empty() || !o.bank_samples || o.bank_samples % pk48::kBlock)
     throw std::runtime_error("recording: no prefix, or a bank size that is not a multiple of 32");
+  if (o.index && o.format == RecFormat::sigmf)
+    throw std::runtime_error("recording: no bank index with sigmf");
   if (iq && ((o.path == RecPath::ab && o.format != RecFormat::cs16) || (o.path != RecPath::a && o.paths < 2)))
     throw std::runtime_error("recording: no such path for this format and adapter");
   _o = o;
@@ -119,6 +122,8 @@ void RecFile::open(const RecOpts &o) {
   _out.clear();
   _created.clear();
   _banks = 0;
+  _idx = Out{};
+  _t0 = 0;
   const std::time_t now = std::time(nullptr);
   std::tm tm{};
   gmtime_r(&now, &tm);
@@ -128,6 +133,8 @@ void RecFile::open(const RecOpts &o) {
   std::vector<std::string> files{data_path()};
   if (o.format == RecFormat::cs16 && o.path == RecPath::ab)
     files.push_back(o.prefix + "-b.cs16");
+  if (o.index)
+    files.push_back(o.prefix + ".banks");
   for (const std::string &p : files) {
     Out out;
     out.fd = ::open(p.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC | (o.exclusive ? O_EXCL : O_TRUNC), 0644);
@@ -137,6 +144,10 @@ void RecFile::open(const RecOpts &o) {
     }
     _out.push_back(out);
     _created.push_back(p);
+  }
+  if (o.index) { // (opened with the data files; kept apart from them)
+    _idx = _out.back();
+    _out.pop_back();
   }
   _buf.resize(o.format == RecFormat::pk48 ? pk48::max_bytes(o.bank_samples) : iq ? 4 * o.bank_samples : 0);
   if (o.format == RecFormat::pk48) {
@@ -153,6 +164,9 @@ void RecFile::abandon(const std::exception &e) {
   for (Out &o : _out)
     ::close(o.fd);
   _out.clear();
+  if (_idx.fd >= 0)
+    ::close(_idx.fd);
+  _idx = Out{};
   for (const std::string &p : _created)
     ::unlink(p.c_str());
   _created.clear();
@@ -195,7 +209,7 @@ bool RecFile::put(Out &o, const void *data, size_t n) {
   return true;
 }
 
-bool RecFile::write(const uint8_t *bank) {
+bool RecFile::write(const uint8_t *bank, const RecBank *b) {
   if (!is_open() || !_error.empty())
     return false;
   const size_t n = _o.bank_samples;
@@ -222,6 +236,12 @@ bool RecFile::write(const uint8_t *bank) {
     }
   }
   }
+  if (ok && _idx.fd >= 0) {
+    const RecBank e = b ? *b : RecBank{};
+    if (!_banks)
+      _t0 = e.t_utc;
+    ok = put(_idx, &e, sizeof e);
+  }
   _banks += ok;
   return ok;
 }
@@ -240,6 +260,14 @@ bool RecFile::close(const std::string &extra) {
       _error = std::string("closing the file failed: ") + std::strerror(errno);
     o.fd = -1;
   }
+  if (_idx.fd >= 0) { // an entry per bank written, no more
+    if (::ftruncate(_idx.fd, static_cast<off_t>(_banks * sizeof(RecBank))) != 0 || ::fsync(_idx.fd) != 0 ||
+        ::close(_idx.fd) != 0) {
+      if (_error.empty())
+        _error = std::string("closing the bank index failed: ") + std::strerror(errno);
+    }
+    _idx.fd = -1;
+  }
   const bool meta = write_meta(true, extra);
   if (!meta && _error.empty())
     _error = "writing the metadata file failed";
@@ -256,6 +284,15 @@ bool RecFile::write_meta(bool final, const std::string &extra) {
                                  ",\"iq_bytes\":" + std::to_string(bytes()) +
                                  (_error.empty() ? "" : ",\"error\":" + json_str(_error))
                            : "";
+  if (!o.mac.empty())
+    tail += ",\"mac\":" + json_str(o.mac);
+  if (o.index) {
+    char t[40];
+    std::snprintf(t, sizeof t, "%.6f", _t0);
+    tail += ",\"index\":\"32-byte entries, one per bank: u64 seq, f64 t_utc, u32 gen, f32 gain_db, u32 flags (bit 0 stale), u32 0\"";
+    if (final)
+      tail += std::string(",\"t_utc\":") + t;
+  }
   if (!extra.empty())
     tail += "," + extra;
   if (o.format == RecFormat::sigmf) {
@@ -297,6 +334,8 @@ std::string Recorder::start(const RecOpts &o) {
   _f.open(o); // throws
   _bank_bytes = 8 * o.bank_samples;
   _ring.assign(_ring_banks * _bank_bytes, 0); // zeroed up front: push() never page-faults
+  _index = o.index;
+  _entries.assign(_index ? _ring_banks : 0, RecBank{});
   _put = _got = _dropped = _samples = _bytes = 0;
   _failed = _quit = _full = false;
   _gap = false;
@@ -310,19 +349,34 @@ std::string Recorder::start(const RecOpts &o) {
   return _f.data_path();
 }
 
-bool Recorder::push(const uint8_t *bank, size_t bytes, uint32_t gap) {
+bool Recorder::push(const uint8_t *bank, size_t bytes, uint32_t gap) { return put(bank, bytes, gap, RecBank{}); }
+
+bool Recorder::push(const uint8_t *bank, size_t bytes, const BankMeta &m) {
+  RecBank b;
+  b.seq = m.seq;
+  b.t_utc = m.t_utc;
+  b.gen = m.gen;
+  b.gain_db = static_cast<float>(m.gain_db);
+  b.flags = m.stale ? 1 : 0;
+  return put(bank, bytes, m.gap, b);
+}
+
+bool Recorder::put(const uint8_t *bank, size_t bytes, uint32_t gap, const RecBank &b) {
   _pushers.fetch_add(1); // (seq_cst with stop()'s store to _active and load of _pushers: one of them sees the other)
   bool ok = false;
   if (_active.load() && bytes == _bank_bytes) {
     const uint64_t p = _put.load(std::memory_order_relaxed);
     if (gap) { // the stream lost banks before this one: the file ends before them (if it had not already)
-      if (!_full && !_failed)
+      if (!_index && !_full && !_failed)
         _full = _gap = true;
       _dropped.fetch_add(gap, std::memory_order_relaxed);
     }
-    if (!_full && !_failed && p - _got.load(std::memory_order_acquire) >= _ring_banks)
+    const bool room = p - _got.load(std::memory_order_acquire) < _ring_banks;
+    if (!room && !_index && !_full && !_failed)
       _full = true; // the first lost bank: the file ends before it
-    if (!_full && !_failed) {
+    if (room && !_full && !_failed) {
+      if (_index)
+        _entries[p % _ring_banks] = b;
       std::memcpy(_ring.data() + (p % _ring_banks) * _bank_bytes, bank, bytes);
       _put.store(p + 1, std::memory_order_release);
       ok = true;
@@ -343,7 +397,7 @@ void Recorder::writer() {
       std::this_thread::sleep_for(std::chrono::microseconds(200));
       continue;
     }
-    if (!_failed && _f.write(_ring.data() + (g % _ring_banks) * _bank_bytes)) {
+    if (!_failed && _f.write(_ring.data() + (g % _ring_banks) * _bank_bytes, _index ? &_entries[g % _ring_banks] : nullptr)) {
       _samples.fetch_add(_f.opts().bank_samples, std::memory_order_relaxed);
     } else {
       if (!_failed.exchange(true)) {
@@ -379,6 +433,8 @@ bool Recorder::stop(const std::string &extra) {
   _bytes = _f.bytes();
   _ring.clear();
   _ring.shrink_to_fit();
+  _entries.clear();
+  _entries.shrink_to_fit();
   return ok;
 }
 

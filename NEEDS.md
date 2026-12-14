@@ -48,3 +48,12 @@ Newest at the bottom. Resolved entries are marked, never deleted.
 - **Need:** an RTL8812EU (waybeam air-unit radio) on USB, only when Phases 3–5 are done.
 - **Unblocks:** Phase 6.
 - **Status:** RESOLVED 2026-10-29 — 8812EU (0bda:a81a, 5 GHz only) plugged in; it runs the 8822C code unchanged (notes/cu-custom-code.md, "RTL8812EU").
+
+### N6 — 2026-12-14 — Dual-adapter trials: three runs that need hands
+- **Need:** (1) ~~the 8812BU on bus 6 moved to the bus 2 port, for a 30 min run of the pair on the two better
+  ports~~ done 2026-12-14: no fault in 30 min; (2) both adapters unplugged for ~15 min and plugged back, for
+  the crystal offset from a cold start; (3) one adapter on a second host on the LAN, for the capture-time
+  difference between hosts (the clock-sync error a distributed receiver would see).
+- **Why:** the three open items in `evidence/dual-adapter/REPORT.md`.
+- **Meanwhile:** everything else in that report is measured.
+- **Status:** open.

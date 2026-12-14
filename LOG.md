@@ -435,3 +435,13 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   With a -20 us test wait 15 844 banks were flagged and the sink saw all of them; at the 4 us wait, 0 in 30 s.
   `evidence/stale/`.
 - FINDINGS "The RX-DMA stall": fpvDROID's measurements of what sets it off (their `c2h-wedge.md`).
+
+## 2026-12-14 — Two adapters at once: capture time, crystals, a recording that keeps its holes
+- For diversity receivers that merge decoded frames (fpvDROID first). Two 8812BUs on one host, passive.
+  `evidence/dual-adapter/REPORT.md`; FINDINGS "Two adapters at once".
+- MEASURED: the same sample's `t_utc` agrees between the adapters to +-26 us (31 recordings); crystal offset
+  -12.2..-13.5 ppm, the same on the sample clock and the carrier (within 0.06 ppm, 5 GHz and 2.4 GHz); a
+  second adapter adds no faults.
+- Built: `RecOpts::index` (`PREFIX.banks`: seq, t_utc, gen per bank; the recording goes on through holes and
+  restarts), `wsdr_rxtest --rec`, `tools/pair_check.py`. Left out on purpose: a dual-stream tool, a pair
+  tracker, a receiver group, Soapy time, a CaptureClock rate fit.
