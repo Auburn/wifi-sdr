@@ -855,6 +855,12 @@ on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:
   Checked against the handset: a second 6 s with the throttle moved from low to high and channel 6 flipped
   (`elrs/decode-thr-high.txt`) gave channel 3 = 1011 where it was 12, and the first round-robin switch = 5
   where it was 0; channels 1, 2, 4 (532, 517, 513) and the other switches the same in both.
+  **The 250 Hz mode decodes by the same rule** (`elrs/decode-250hz.txt`): SF6, 22 payload symbols, none
+  short of bits, and two extra up-chirps of value 1 between the down-chirps and the payload (as Roesler et
+  al. 2026 report for SF5/6). 1234 of 1287 bursts with the CRC right, the same stick values; a hop every 4
+  packets, one packet in 4 from the receiver. 294 of 329 hops seen in all 4 slots, 34 in some, 1 in none.
+  The partly seen hops sit within 4 MHz of the lower adapter's centre (25 of 34; 4 at the upper's): the
+  burst finder's weakness there, not looked into.
 - **A signal up to 2 MHz outside a 40 MS/s span folds in only ~12 dB down** (same run: every burst on 2440.4
   and 2441.4 MHz, 1.6 and 0.6 MHz below the upper adapter's span, also showed at 2480.4 and 2481.4 in it, 8 of
   8; and the mirror case in the lower adapter). With two spans side by side the other adapter tells which is

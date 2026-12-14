@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""ExpressLRS 2.4 GHz packets (50 Hz LoRa mode) from the bursts hopscan.py found: symbols, bytes, stick values.
+"""ExpressLRS 2.4 GHz LoRa packets from the bursts hopscan.py found: symbols, bytes, stick values.
 
-  elrs_decode.py BURSTS.csv PREFIX [PREFIX ...] [--phrase BINDING_PHRASE] [--csv FILE]
+  elrs_decode.py BURSTS.csv PREFIX [PREFIX ...] [--rate 50|250] [--phrase BINDING_PHRASE] [--csv FILE]
 
-The prefixes are the recordings in hopscan's order. The mode is fixed here: SF8, 812.5 kHz, 8 bytes in 18 symbols,
-coding rate "long interleaved 4/8" of the SX1280 (other rates differ in SF and counts; not tried).
+The prefixes are the recordings in hopscan's order. Two of the link's rates, both 812.5 kHz wide, 8 bytes, coding
+rate "long interleaved 4/8" of the SX1280:
+  50 Hz   SF8, 18 payload symbols, the first 8 without their 2 low bits
+  250 Hz  SF6, 22 payload symbols, all whole, after 2 extra up-chirps of value 1 that follow the down-chirps
+(150 Hz would be SF7 with 21 symbols by the data sheet's count; not tried. The F rates are not LoRa.)
 What the bits go through, found on this link (FINDINGS "Two adapters at once"):
-  symbol value - 1, the first 8 symbols without their 2 low bits; Gray (v ^ v>>1); the bits of all symbols in a
-  row, low bit first: bit b of codeword c is number 16*b + c; codeword = LoRa's Hamming(8,4), b0 its top bit;
-  two codewords a byte, low half first; LoRa's whitening; then the ExpressLRS packet with its 14-bit CRC.
+  symbol value - 1; Gray (v ^ v>>1); the bits of all symbols in a row, low bit first: bit b of codeword c is
+  number 16*b + c; codeword = LoRa's Hamming(8,4), b0 its top bit; two codewords a byte, low half first; LoRa's
+  whitening; then the ExpressLRS packet with its 14-bit CRC.
 Without --phrase the CRC seed is the one most packets agree on; with it, the seed must also be the phrase's.
 """
 import argparse, collections, hashlib, json
 import numpy as np
 from scipy.signal import resample_poly
 
-BANK, BW, SF, NPAY, NBYTES = 8192, 812.5e3, 8, 18, 8
+BANK, BW, NBYTES = 8192, 812.5e3, 8
+MODES = {50: (8, 18, 8, 0), 250: (6, 22, 0, 2)}  # rate: SF, payload symbols, leading symbols short of 2 bits, extra up-chirps
+SF, NPAY, SHORT, FINE = MODES[50]
 N = 1 << SF
 ENTRY = np.dtype([("seq", "<u8"), ("t", "<f8"), ("gen", "<u4"), ("gain", "<f4"), ("flags", "<u4"), ("z", "<u4")])
 WHITEN = [0xFF, 0xFE, 0xFC, 0xF8, 0xF0, 0xE1, 0xC2, 0x85]
@@ -60,9 +65,9 @@ def symbols(iq, idx, fc, t, dur, band):
     pre = np.array([sym(best + j * 2 * N)[0] for j in range(1, 9)])
     p0 = np.angle(np.exp(2j * np.pi * pre / N).mean()) / (2 * np.pi) * N % N
     near = lambda v, want: abs((v - p0 - want + N / 2) % N - N / 2) < 2
-    for j in range(6, 18):  # the sync word: 8 and 16 above the preamble; then 2.25 down-chirps; then the payload
+    for j in range(6, 22):  # the sync word: 8 and 16 above the preamble; then 2.25 down-chirps; then the payload
         if near(sym(best + j * 2 * N)[0], 8) and near(sym(best + (j + 1) * 2 * N)[0], 16):
-            st = best + (j + 2) * 2 * N + (2 * N * 9) // 4
+            st = best + (j + 2 + FINE) * 2 * N + (2 * N * 9) // 4
             if st + NPAY * 2 * N > len(y):
                 return None
             return [int(round(sym(st + m * 2 * N)[0] - p0)) % N for m in range(NPAY)]
@@ -73,8 +78,8 @@ def to_bytes(vals):
     stream = []
     for i, v in enumerate(vals):
         s = (v - 1) % N
-        nb = SF - 2 if i < 8 else SF
-        if i < 8:
+        nb = SF - 2 if i < SHORT else SF
+        if i < SHORT:
             s >>= 2
         g = s ^ (s >> 1)
         stream += [(g >> j) & 1 for j in range(nb)]
@@ -93,7 +98,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bursts"), ap.add_argument("prefix", nargs="+")
     ap.add_argument("--phrase"), ap.add_argument("--csv")
+    ap.add_argument("--rate", type=int, choices=sorted(MODES), default=50)
     o = ap.parse_args()
+    global SF, NPAY, SHORT, FINE, N
+    SF, NPAY, SHORT, FINE = MODES[o.rate]
+    N = 1 << SF
     recs = []
     for p in o.prefix:
         m = json.load(open(p + ".json"))
