@@ -27,3 +27,7 @@ No 8812CU or 8812EU attached.
 5180 MHz; several BSSIDs, medium to strong), channel 149 (strong), and 2.4 GHz channels 1 (strong) and 11.
 
 **Tools:** `build/wsdr_rxtest --rec` (one process per adapter), `tools/pair_check.py`, `series.py` here.
+
+Later the same day (from 16:46 local) the adapters were replugged: B (98:6e:e8:20:8a:be) on bus 2 port 1, A
+(40:a5:ef:51:56:61) on bus 8 port 1, both switched to USB 3 with `wsdr_usbmode`. The ELRS recordings (`elrs/`)
+and the fault-free 30 min pair (`h1/bus2-30min.log`, `h1/bus8-with-bus2-30min.log`) are from this layout.

@@ -1,0 +1,10 @@
+lo2: 98:6e:e8:20:8a:be  2422 MHz  29112 banks  4000 bursts
+hi2: 40:a5:ef:51:56:61  2462 MHz  29113 banks  3705 bursts
+common time 5.94 s, 7694 bursts
+link: 280 bursts of 10.83 ms; the other 7414: median 0.13 ms
+packet interval 19.99934 ms (50.002 Hz); 208 bursts start on a slot
+                72 more start 12.09 ms after a slot (the other end's answers), one in 4 slots
+slots 297: with a burst 271 (91.2%)
+  adapter 0: 130 slots, start minus slot time: mean +686.7 us, sd 34.9 us, level median 29 dB
+  adapter 1: 150 slots, start minus slot time: mean +678.9 us, sd 28.9 us, level median 23 dB
+empty slots 26 in 19 stretches of 1 1 1 1 1 2 1 1 2 2 2 2 1 2 1 1 1 2 1

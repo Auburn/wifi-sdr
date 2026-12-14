@@ -8,7 +8,7 @@ efuse written. Setup and adapters: [inventory.md](inventory.md). Numbers below a
 
 | | Verdict | Numbers |
 |---|---|---|
-| H1 two adapters stream 40 MS/s together | **A second adapter adds no faults.** "No fault in 30 min" is not met, by one adapter either | bus 8, 10 min: alone 1 restart / 5 banks dropped / 2 stale; beside the other adapter 1 / 4 / 2. Both for 30 min: B 1 / 10 / 3 of 8.79 M banks; A (stalling port) 1 / 1603 / 903 with 914 RX-DMA pulses, streaming to the end |
+| H1 two adapters stream 40 MS/s together | **CONFIRMED on bus 2 + bus 8: 30 min, no fault on either** (one run). A second adapter adds no faults; with one adapter on the stalling port there are holes | bus 8, 10 min: alone 1 restart / 5 banks dropped / 2 stale; beside the other adapter 1 / 4 / 2. Both for 30 min: B 1 / 10 / 3 of 8.79 M banks; A (stalling port) 1 / 1603 / 903 with 914 RX-DMA pulses, streaming to the end. Later, replugged on bus 2 + bus 8: 8.79 M banks each, 0 restarts / 0 dropped / 0 stale / 0 RX-DMA pulses |
 | H2 `t_utc` of one event agrees within 1 ms | **CONFIRMED**, by a factor of 40 | 31 recordings (fresh open each), 5 GHz and 2.4 GHz: mean of a recording -3.4..+4.2 us, sd 7-11 us, extremes -26.2 / +25.3 us; the same after restarts and across holes |
 | H3 crystal offset within +-40 ppm, slow drift | **CONFIRMED warm; cold start not measured** | A - B = -12.2..-13.5 ppm; about 1.2 ppm over the first hour of these runs, 0.1 ppm scatter between recordings a minute apart |
 | H4 LO and ADC share the crystal | **CONFIRMED** at 5190 and 2422 MHz | clock slip and carrier offset / centre agree within 0.06 ppm in 11 of 11 recordings (0.02 typical) |
@@ -54,10 +54,16 @@ sample (each stream starts when it starts; the index carries the offset).
 
 ## Open
 
-- 30 minutes with the pair on bus 2 + bus 8 (needs the adapter moved off bus 6).
 - eps from a cold start (needs the adapters unplugged for a while first).
 - The same check with the adapters on two hosts: gives the real clock-sync error for a distributed receiver.
 - The bursts at 0 Hz seen in both adapters at once (FINDINGS): not explained.
+
+## Added later the same day: a hopping link over two spans
+
+With the adapters on adjacent spans (2422 + 2462 MHz) an ExpressLRS link at 50 Hz was followed across the
+band: 142 of 147 hops seen, burst starts of the two adapters within a few us of the link's one slot grid, and
+the packets decoded to stick values with the CRC right (276 of 290 bursts). Numbers and the coding found are
+in FINDINGS "Two adapters at once"; scripts `hopscan.py`, `hopfine.py`, `elrs_decode.py`; results `elrs/`.
 
 ## Files
 
