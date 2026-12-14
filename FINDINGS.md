@@ -517,6 +517,34 @@ opposite-bank window, not USB average throughput. On-chip packing tops out at 3.
     restart was pulsed in 7 of 7 runs; whether every start with the pulse on does that (sweeps) is not known.
   - **Stalls with the pulse off**, 240 s runs, `stallfix`: 4-5 per run (2-13 the evening before), the same before
     and after PR #54's earlier packet 0 (5 runs each, alternated: 22 and 20).
+- **A host poll as a packet arrives does not set it off (2026-12-14, bus 2, xHCI 65:00.3, which does not stall;
+  `evidence/link-sleep/pollrace.patch`).** fpvDROID's lead above put the cause in when the host's requests reach
+  the chip. Tried directly: one bank's worth of transfers posted, and posted again only at a chosen time after
+  the bank's trailer, so that the host's one poll of the gap lands where it is put. Over the whole gap (0 to
+  1440 us, ~12 posts per us) and around the packet's arrival (1380 to 1445 us, ~130 per us): 0 stalls in 70 s at
+  5 MS/s. So on this controller a single poll at that moment is harmless, to ~25 ns. The same on the port that
+  stalls (bus 6, 16 084 posts around the arrival, ~250 per us): none set a stall off. Open: a second poll of an
+  endpoint that has already answered "not ready".
+- **The stalling port has link errors, and stalls come with them (2026-12-14, `evidence/stall-port/`).** The xHC
+  counts a port's link errors (PORTLI, read from its registers; a root port has this after all).
+  - **The count:** ~5 a minute on bus 6, streaming or idle; 0 on bus 2 after every run of the day but one.
+  - **At a stall:** with the link state sampled every ~0.6 us through 240 s at 40 MS/s (59 run ends), each of
+    the 19 link errors was a Recovery of 2-5 us, and none came while a stream ran on undisturbed: 9 within
+    -2..+8 ms of a stall's onset (~0.1 expected by chance), 6 at 60-210 ms into a stall, 4 in the second after
+    one. With a slower watcher in three later runs, 7 of 20 did come while the stream ran on.
+  - **Most stalls have no link error at them** (45 of 54 in that run). A link error is one that hit a header or a
+    link command; a bad data payload is asked for again without one. INFERRED, not shown: the chip does not
+    survive being asked for a data packet again, and the freed packet's shape is what that would leave (the K
+    bytes delivered before the bad USB packet, then the whole packet from the pulse's restart; a packet cut at
+    15360 is the last, short USB packet never resent). It would also fit "never on USB 2", whose retries are
+    another path.
+  - **More stalls on this port today than on 2026-12-12:** 58-68 in 240 s at 40 MS/s against 4-5, about half of
+    them ~5.02 s apart. Where another stall falls between two, the pieces add up to 5.02 s, so it is something
+    that comes round by itself, and the idle link's errors are spaced the same. It is not on the bus (usbmon
+    shows only the stream's transfers), not the channel (36, 149, 100 alike), not disk syncs, Bluetooth commands
+    or Wi-Fi scans, and the host does not stop taking packets then (no bank slow but the pulsed ones). Not
+    found: what it is. At 5 MS/s, 1 to 6 stalls a minute: fewer as less of the time has a packet on the wire.
+  - **No difference from the link-sleep change** (68 in 240 s with 0xFF08 clear): this xHC never asks for sleep.
 
 ### The band of the bring-up (8822B, 2026-11-30)
 - **The receive level followed the band the adapter was opened in, not the band it was tuned to.**
@@ -788,6 +816,30 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
   run alike. Packets 1-3 and the data are unchanged (synthetic banks bit-exact at 40, 20 and 2.5 MS/s); 0 drops
   and 0 stale in 150 s at 40 MS/s. With a 30 us guard (banks ending past the old limit, as fpvDROID's LG G7+)
   9394 stale banks of 73242 instead of 30368.
+
+### USB 3 link sleep: the chip is told to refuse it (8822B, 2026-12-14, `evidence/link-sleep/`)
+- **What the chip does by itself.** It accepts the host's requests to put the link to sleep (U1, U2) and then
+  wakes the link again at once. With the port's U1 timer on, the idle link goes U0 (the timeout) -> U1 (3 us) ->
+  Recovery (10 us) and round again: at an 11 us timeout, ~39 700 times a second, 40 % of the time in Recovery.
+  With U2 it sleeps ~90 us each time, and one wake-up in ~2400 fails: the link goes Inactive, the kernel resets
+  the port, and a posted transfer comes back `LIBUSB_TRANSFER_NO_DEVICE` with the adapter still there.
+- **Which hosts ask.** The host decides, per port. Linux on this PC's AMD xHCI never does (no `usb3_hardware_lpm_*`
+  attributes, the port's timers 0). A kernel driver can forbid it (`disable_hub_initiated_lpm`); a libusb
+  application cannot. fpvDROID's LG G7+ has U1 on; whether its Pixels sleep the link is not known (their
+  `NO_DEVICE` errors with the adapter still there are what a failed U2 wake-up gives here).
+- **What it costs a stream** (the port's timers set by hand, `lpm.py`; the link state read from the xHC,
+  `dwell.py`): a bank's first packet waits for the link to be back in U0. At 40 MS/s a bank ships in up to
+  192-194 us with a U1 timeout of 2 to 11 us, against 181 without: the LG G7+'s ~194 us, which ended its banks
+  past the ADC's return (12-13 % of them, and a stale bank two later for ~43 % of those; PR #34). At 5 MS/s
+  192 against 181. With U2 alone, 5 runs of a 20 s stream ended on a port reset.
+- **The register.** 0xFF08 bit 3 lets U1 in and bit 4 U2 (0x19 after a USB reset; each bit tried alone). It is the
+  8814A's 0xF008, which Realtek's driver clears there; 0xF000.. is not mapped on the 8822B. `Session::open`
+  clears both on a SuperSpeed 8822B, after the bring-up. With them clear the link stays in U0 whatever the
+  port's timers: 40 MS/s ships in 180-181 us with U1 = 11 us and U2 on, U2 alone runs without an error, and the
+  Receiver at 40 MS/s is as without link sleep (39.95 MS/s, 0 drops, 0 stale in 30 s, both ways).
+- **Not the RX-DMA stall.** With U1 flapping (before the change) there was no stall in 120 s at 20 MS/s or at
+  5 MS/s on a port that does not stall. Not run: a phone; the 8822C and the 8812EU (the register is not checked
+  there, so they are left alone).
 
 ### The Receiver in a browser (WebUSB, 8812BU, 2026-12-09, `web/`, `evidence/web/`)
 - The Receiver runs unchanged as WebAssembly. Control transfers go through libusb's Emscripten backend; the

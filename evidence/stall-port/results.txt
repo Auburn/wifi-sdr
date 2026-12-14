@@ -1,0 +1,44 @@
+# The stalling port (bus 6, xHCI 67:00.3 port 2, a USB-C port), 2026-12-14
+One 8812BU moved there (cold plug: USB 2 on bus 5; wsdr_usbmode --to 3). Pulse off unless said. Stall onset = the
+stallfix line's t_mono less the 200 ms timeout and ~20 ms. linkwatch.py reads PORTSC.PLS every ~0.6 us and logs each
+stretch out of U0; lecwatch.py reads the port's link error count (PORTLI) every 0.5 ms.
+
+## Stalls today
+stallfix --rate 1 --seconds 240 (40 MS/s):
+  main, with linkwatch:   59 run ends (54 RX-DMA stalls, 5 framing), 19 link errors (each one a Recovery of 2-5 us)
+  main, nothing watching: 58 (54), link error count 23 at the end
+  0xFF08 bits clear:      68 (62), 28 link errors
+  (2026-12-12, the same port and tool: 4-5 in 240 s.)
+stallfix --rate 4 (5 MS/s): 1 in 60 s; with --pulse-us 100: 6 pulses in 55 s, 6 in 90 s.
+Channel 36 / 149 / 100 / 36, 60 s each at 40 MS/s: 17 / 13 / 15 / 14 run ends.
+The stalled packet: parts 0..3 alike (15 / 15 / 12 / 12 and 15 / 12 / 16 / 15 in the two 240 s runs).
+
+## Link errors
+Bus 2 (which does not stall): the count read 0 after every run of the day but one, 1 then. This port: ~5 a
+minute, streaming or idle (idle 150 s: 8; the link in U0 with no traffic).
+The 240 s run with linkwatch (stallfix-40msps-240s.jsonl, linkwatch-40msps-240s.txt), 19 Recoveries after the open:
+   9 within -2..+8 ms of a stall's onset
+   6 at 60..210 ms after an onset (the stream stalled, the link idle)
+   4 in the second after a stall (the 1 s check run and the restart, where a stall is not reported)
+   0 while a stream ran on undisturbed
+By chance ~0.1 of 19 would fall within 10 ms of an onset (59 onsets in 240 s).
+With lecwatch (the three channel runs, 42 run ends, 20 link errors): 3 at an onset, 3 at 66..210 ms after one,
+7 while the stream ran on.
+
+## A rhythm of ~5.02 s
+Intervals between run ends, 240 s, nothing watching:
+  2.12 5.86 5.11 5.23 5.01 5.02 5.06 5.02 5.02 3.13 1.89 3.35 1.74 5.03 5.0 5.07 5.03 1.36 2.46 2.76 3.45 5.1 5.04
+  5.01 5.02 5.01 5.11 1.38 2.01 1.64 1.81 3.2 5.03 5.02 1.9 3.12 5.11 4.8 5.3 4.8 5.22 5.07 4.87 5.24 ...
+Where another stall falls between, the pieces add up to it (3.13 + 1.89, 1.38 + 2.01 + 1.64, 1.81 + 3.2, 1.9 + 3.12),
+so it is not counted from a stream's start. The period wanders (5.01 to 5.4), so it is not one fixed clock either.
+The idle link's errors are spaced the same way (19.77 10.84 25.92 25.61 20.99 5.03 15.44 s).
+At that moment: no transfer on bus 6 but the stream's own (usbmon, 60 s), no kernel message, no Bluetooth HCI
+traffic, no Wi-Fi scan; the same on three channels; 31 forced fsyncs set off none. Not found: what it is.
+
+## Not the host's poll
+pollrace (evidence/link-sleep/pollrace.patch) on this port, 5 MS/s, 60 s: 16 084 posts at 1380..1445 us after the
+trailer (~250 per us around the packet's arrival), no post followed by a timeout. 3 stalls in the run, as without.
+
+## A bank's timing around a pulse (banklog.patch, 5 MS/s, pulse on)
+Of 36 546 banks only the 6 pulsed ones shipped in more than 190 us (276-283). Nothing slow before or after them,
+and no bank slow without a pulse: the host does not stop taking packets at those moments.

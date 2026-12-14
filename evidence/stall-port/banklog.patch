@@ -1,0 +1,36 @@
+diff --git a/src/wsdr_probe.cpp b/src/wsdr_probe.cpp
+index 50abf5e..3d755fc 100644
+--- a/src/wsdr_probe.cpp
++++ b/src/wsdr_probe.cpp
+@@ -1153,8 +1153,30 @@ int cmd_stallfix(Session &s, const Args &a) {
+   std::signal(SIGINT, [](int) { g_stop = true; });
+   unsigned pulses = 0, mended = 0; // of all the runs
+   const auto run = [&](clk::time_point end) {
++    static FILE *bl = std::getenv("WSDR_BANKLOG") ? std::fopen(std::getenv("WSDR_BANKLOG"), "w") : nullptr; // LAB
+     const StreamStats ss = Stream8822b(s, c).run(
+-        [&](const uint8_t *, const BankInfo &) { return !g_stop && clk::now() < end; }, nullptr);
++        [&](const uint8_t *bank, const BankInfo &b) {
++          if (bl) {
++            double e = 0, pk = 0; // mean and peak power over 64-sample blocks
++            for (size_t i = 0; i < Stream8822b::kBankSamples; i += 64) {
++              double eb = 0;
++              for (size_t k = i; k < i + 64; k++) {
++                uint64_t w;
++                std::memcpy(&w, bank + 8 * k, 8);
++                const double x = la_i(w), y = la_q(w);
++                eb += x * x + y * y;
++              }
++              e += eb;
++              pk = std::max(pk, eb / 64);
++            }
++            std::fprintf(bl, "%.6f %u %.1f %.1f %.1f %.1f %.1f\n", std::chrono::duration<double>(clk::now().time_since_epoch()).count(),
++                         b.seq, b.late_us, b.ship_us, b.end_us, 10 * std::log10(e / Stream8822b::kBankSamples + 1e-9), 10 * std::log10(pk + 1e-9));
++          }
++          return !g_stop && clk::now() < end;
++        }, nullptr);
++    if (bl)
++      std::fprintf(bl, "# run end banks %llu pulses %u mended %u error %s\n", static_cast<unsigned long long>(ss.banks),
++                   ss.rx_pulses, ss.mended, ss.error.c_str());
+     pulses += ss.rx_pulses;
+     mended += ss.mended;
+     return ss;

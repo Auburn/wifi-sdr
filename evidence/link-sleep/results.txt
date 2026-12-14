@@ -1,0 +1,49 @@
+# USB 3 link sleep (U1/U2) on the 8812BU, and a poll at the moment a packet arrives (2026-12-14)
+RX adapter on bus 2 port 1 (xHCI 65:00.3, AMD 1022:15b9, xHC port 6); a second 8812BU on bus 8 (67:00.4, xHC port 2).
+Linux never turns link sleep on here (no XHCI_LPM_SUPPORT on AMD: no usb3_hardware_lpm_* attributes, PORTPMSC 0).
+The port's U1/U2 timers were set by hand: SetPortFeature(PORT_U1_TIMEOUT 23 / PORT_U2_TIMEOUT 24) on the root hub
+(lpm.py, the kernel's own xhci_hub_control; a port reset clears them, so lpm.py --hold repeats it every 100 ms).
+The link state is PORTSC.PLS read from the xHC's registers, ~0.6 us a read (dwell.py). U1 timeout in us, U2 in 256 us.
+A phone's kernel would set U1 = 11 us and U2 = 2 for this device (bU1DevExitLat 10 us, bU2DevExitLat 287 us).
+
+## What the chip does with the host's requests (adapter idle, 0xFF08 = 0x19 as after a reset)
+U1=11:        U0 12 us -> U1 3 us -> Recovery 10 us, ~39 700 times a second (U0 49 %, Recovery 40 %, U1 11 % of the time)
+U1=127:       U0 128 us -> U1 3 us -> Recovery 10 us
+U1=11, U2=2:  as U1=11 (U1 is left after 3 us, so the U2 timer never runs out)
+U1=0, U2=1:   U0 258 us -> U2 90 us -> Recovery 3 us; after 2350 of them one Recovery took 2009 us, the link
+              went Inactive and the kernel reset the port ("usb 2-1: reset SuperSpeed USB device")
+
+## 0xFF08 (second adapter, idle, timers on)
+0x19 (reset value)  U1=11: flaps as above
+0x01 (bits 3, 4 clear)  U1=11: U0 only, no transition in 0.5 s; U2=1: U0 only; U1=11 U2=2: U0 only
+0x09 (bit 3 only)   U1=11: flaps; U2=1: U0 only          -> bit 3: U1
+0x11 (bit 4 only)   U1=11: U0 only                       -> bit 4: U2
+0xF000..0xF01F read 0xEA (not there on the 8822B; the 8814A has this register at 0xF008).
+
+## Streaming with the timers on, before (0xFF08 = 0x19), wsdr_probe
+40 MS/s (stream --rate 1 --bw 40 --dfir 40 --dma 4 --depth 256 --guard-us 4 --seconds 8), 39063 banks each, 0 stale:
+  U1 off  ship_max_us 181.0   end_max_us 181.4   (budget 200.8)
+  U1=11   194.0 / 194.8       U1=5  194.0 / 194.8      U1=3  192.0 / 192.6
+  U1=2    194.0 / 194.8       (U1=1 not run to its end)
+5 MS/s (stream --rate 4 --seconds 6): ship_max_us 181.0 with U1 off, 192.0 with U1=11 U2=2; the link flaps through
+  the idle gaps (U0 12 / U1 3 / Recovery 10 us) while it streams.
+5 MS/s, U1=0 U2=1 (stallfix --rate 4 --seconds 20): 5 run ends, each "bulk-IN status 5" (LIBUSB_TRANSFER_NO_DEVICE)
+  with a port reset in the kernel log. No RX-DMA stall.
+RX-DMA stalls with U1=11 U2=2 (stallfix, 120 s each): 20 MS/s 0, 5 MS/s 0. With the timers off (30 s, 5 MS/s): 0.
+
+## After (Session::open clears 0xFF08 bits 3 and 4)
+40 MS/s, 8 s each: U1=11 ship_max_us 181.0, U1=11 U2=2 180.0, timers off 181.0; the link in U0 throughout.
+5 MS/s, U1=0 U2=1, 20 s: 12207 banks, no error, the link in U0 throughout.
+Receiver (wsdr_rxtest --rate 1 --seconds 30): U1=11 U2=2: 146313 banks, 39.95 MS/s, 0 restarts, 0 drops, 0 stale;
+  timers off: 146309 banks, the same.
+
+## A host poll at the moment a packet arrives does not wedge the chip (this xHC)
+pollrace.patch (not merged): the reader posts five transfers (one bank) and, once the bank's trailer is in, posts
+them again only D us after it, D uniform in a range. With none posted the xHC does not poll, so the post is one
+ACK TP at a chosen time. 5 MS/s (stallfix --rate 4), pulse off:
+  D 0..1440 us, 30 s:   ~120 posts per 10 us of D, 0 timeouts. The first packet is in at D + wait = ~1467 us until
+                        D ~1420 us, and 42 us after the post from there on: the packet reaches the chip's FIFO at
+                        D ~1415..1425 us.
+  D 1380..1445 us, 40 s: 8677 posts (~130 per us of D), 0 timeouts. Two run ends, both "framing: bank N part 1|3
+                        len 16376 desc 00.00..." (a data packet with a zeroed descriptor), not a stall.
+So a window, if there is one, is under ~25 ns on this controller (none in ~130 posts per us).
