@@ -1,0 +1,5 @@
+# t 186 s
+adapters  A 40:a5:ef:51:56:61  B 98:6e:e8:20:8a:be   40 MS/s at 2422 MHz
+windows   18 with a correlation peak, 18 of them on one line (the rest: another copy of a repeated frame, or a false match)
+dt  us    mean +0.2  sd 7.0  min -13.6  p5 -8.1  median -2.5  p95 +11.1  max +17.2
+runs 1/1  18 windows, 2.8 s:  eps -12.320 ppm (residual 1.89 samples)   df +29738 Hz (sd 537, 18 windows) = -12.278 ppm   difference -0.042 ppm

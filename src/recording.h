@@ -26,6 +26,19 @@
 
 namespace wsdr {
 
+struct BankMeta; // receiver.h
+
+// One bank's entry in PREFIX.banks (RecOpts::index): 32 bytes, little-endian; entry i is bank i of the data file.
+struct RecBank {
+  uint64_t seq = 0;    // BankMeta::seq: seq * bank_samples is the bank's first sample within its run
+  double t_utc = 0;    // BankMeta::t_utc
+  uint32_t gen = 0;    // BankMeta::gen (the stream run)
+  float gain_db = -1;  // BankMeta::gain_db
+  uint32_t flags = 0;  // bit 0: BankMeta::stale
+  uint32_t reserved = 0;
+};
+static_assert(sizeof(RecBank) == 32, "PREFIX.banks has 32-byte entries");
+
 enum class RecFormat { pk48, u64, cs16, sigmf };
 const char *rec_format_name(RecFormat f);
 bool rec_format_parse(const std::string &s, RecFormat &f);
@@ -44,6 +57,10 @@ struct RecOpts {
   std::string gain = "AGC"; // as text: "AGC", "30 dB", "IGI 40"
   std::string hw;          // the adapter, as the program describes it
   std::string recorder;    // the program writing it
+  std::string mac;         // the adapter's efuse MAC (RxCaps::mac), "" = not written: which adapter a file is from
+  bool index = false;      // also write PREFIX.banks, a RecBank per bank written. The file may then have holes
+                           // (the Recorder goes on after lost banks): a hole is where seq does not follow the
+                           // entry before by 1, or gen changes. Not with sigmf
 };
 
 class RecFile {
@@ -54,8 +71,9 @@ public:
   RecFile &operator=(const RecFile &) = delete;
 
   void open(const RecOpts &o); // throws std::system_error / std::runtime_error
-  // One bank (bank_samples LA words). false once a write has failed (error() says why).
-  bool write(const uint8_t *bank);
+  // One bank (bank_samples LA words). false once a write has failed (error() says why). b: its index entry
+  // (RecOpts::index; none given: zeros).
+  bool write(const uint8_t *bank, const RecBank *b = nullptr);
   // Finish the files and write the metadata; `extra` is more JSON members ("\"k\":v,...") for PREFIX.json,
   // (SigMF: in the global object as "wsdr:extra"). false if anything failed. No-op when not open.
   bool close(const std::string &extra = "");
@@ -79,6 +97,8 @@ private:
   RecOpts _o;
   std::string _datetime, _error;
   std::vector<Out> _out;
+  Out _idx;        // PREFIX.banks
+  double _t0 = 0;  // the first bank's t_utc (index)
   std::vector<uint8_t> _buf;
   std::vector<std::string> _created;
   uint64_t _banks = 0;
@@ -105,6 +125,9 @@ public:
   // just before this one (gap: BankMeta::gap; pass it from a Receiver sink). The first drop ends the file
   // there, so it never has a gap: every later push is dropped too.
   bool push(const uint8_t *bank, size_t bytes, uint32_t gap = 0);
+  // The same from a Receiver sink, with the bank's index entry. With RecOpts::index a lost bank (the stream's
+  // or the ring's) is only counted: the file goes on and the index shows the hole.
+  bool push(const uint8_t *bank, size_t bytes, const BankMeta &m);
   // Drains the ring, closes the file. `extra` as RecFile::close. false if a write or the close failed.
   bool stop(const std::string &extra = "");
   RecInfo info() const;
@@ -117,10 +140,13 @@ public:
 
 private:
   void writer();
+  bool put(const uint8_t *bank, size_t bytes, uint32_t gap, const RecBank &b);
 
   const size_t _ring_banks;
   size_t _bank_bytes = 0;
   std::vector<uint8_t> _ring;
+  std::vector<RecBank> _entries; // the ring's banks' index entries (RecOpts::index)
+  bool _index = false;
   std::atomic<uint64_t> _put{0}, _got{0}, _dropped{0}, _samples{0}, _bytes{0};
   std::atomic<bool> _active{false}, _failed{false}, _quit{false}, _full{false};
   bool _gap = false; // _full because the stream lost banks (push's gap), not the ring (producer thread; read in stop())

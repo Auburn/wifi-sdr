@@ -102,8 +102,8 @@ TX is out of scope. The chips have no arbitrary-IQ transmit path (see `notes/tx-
   opens, tunes, streams, restarts on faults and hands each bank to a sink. A bank the host collected too
   late (a pause) is dropped instead of a restart: `BankMeta::gap` counts the banks missing before a bank, and
   `RxStatus::drops` all of them; `BankMeta::stale` flags a bank the chip sent before the ADC had rewritten it (a host too
-  slow to collect it; blank or drop it), counted in `RxStatus::stale` (the Soapy module and the recorder do not
-  mark such banks); `RxStatus::gave_up` says why a receiver stopped for good. `wsdr::Recorder`
+  slow to collect it; blank or drop it), counted in `RxStatus::stale` (the Soapy module does not
+  mark such banks; a recording does in its bank index); `RxStatus::gave_up` says why a receiver stopped for good. `wsdr::Recorder`
   ([src/recording.h](src/recording.h)) records those banks in any of the formats below from a sink.
   [wsdr-studio](https://github.com/snokvist/wsdr-studio), the desktop app, consumes it as a CMake
   subproject.
@@ -200,6 +200,29 @@ written behind (bounded writeback), ends on a whole sample, and is fsynced; the 
 file and a rename. The tools stream through `wsdr::Recorder`: the stream callback only copies into a 128 MiB
 ring. A disk that falls a whole ring behind ends the file at the first lost bank, so a recording never has
 a gap (`note` in the metadata).
+
+**Bank index** (`RecOpts::index`; pk48, u64 and cs16): `PREFIX.banks` gets one 32-byte little-endian entry per
+bank written, entry *i* for bank *i* of the data file:
+
+| Bytes | Field | |
+|---|---|---|
+| 0 | u64 `seq` | `BankMeta::seq`: `seq × bank_samples` is the bank's first sample within its stream run |
+| 8 | f64 `t_utc` | `BankMeta::t_utc`: when that sample was captured (system clock, s since the Unix epoch) |
+| 16 | u32 `gen` | `BankMeta::gen`: the stream run (a restart starts a new one, and `seq` again from 0) |
+| 20 | f32 `gain_db` | `BankMeta::gain_db` |
+| 24 | u32 flags | bit 0: `BankMeta::stale` |
+| 28 | u32 | 0 |
+
+With the index a recording goes on through lost banks and restarts (`Recorder::push(bank, bytes, meta)` from a
+Receiver sink): a hole is where `seq` does not follow the entry before by 1, or `gen` changes. `PREFIX.json`
+then also has `index` (the entry layout), `t_utc` (the first bank's) and, where the program gives it, `mac`
+(the adapter's efuse MAC). `wsdr_rxtest --rec PREFIX [--rec-format pk48|u64|cs16]` records this way.
+
+**Two adapters at once:** one `wsdr_rxtest --rec` per adapter (`--bus`, `--port`), or two Receivers with a
+Recorder each in one program. The recordings are tied together by `t_utc` alone: on one host the same
+sample's `t_utc` agrees between two 8812BUs to ±26 µs (FINDINGS "Two adapters at once").
+`tools/pair_check.py PREFIX_A PREFIX_B` measures that on two cs16 recordings of a channel with traffic,
+and the adapters' relative crystal offset.
 
 **pk48** ([src/pk48.h](src/pk48.h)): a 12-byte file header (`PK48`, u16 version 2, u16 word layout, u32
 words per bank; version 1 files are layout 0), then per bank a u32 header (bit 31: the bank's words follow

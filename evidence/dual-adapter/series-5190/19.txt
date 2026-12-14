@@ -1,0 +1,6 @@
+# t 1156 s
+adapters  A 40:a5:ef:51:56:61  B 98:6e:e8:20:8a:be   40 MS/s at 5190 MHz
+windows   241 with a correlation peak, 129 of them on one line (the rest matched another copy of the frame)
+dt  us    mean +0.5  sd 8.8  min -19.1  p5 -16.6  median +0.5  p95 +14.1  max +24.6
+          in the first 100 ms of a run of A: 5 windows, |dt| max 0.5 us
+runs 1/1  129 windows, 2.9 s:  eps -12.376 ppm (residual 3.13 samples)   df +4268 Hz (sd 0, 1 windows) = -0.822 ppm   difference -11.554 ppm

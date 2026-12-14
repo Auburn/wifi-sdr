@@ -14,6 +14,9 @@
 //   --wide20: the 20 MHz channel below 20 MS/s instead of the narrowband widths (RxSettings::narrow).
 //   --dump FILE: path A of the first stream run as int16 I/Q pairs (up to --seconds, at most 60 s, and up to the
 //   run's first gap: BankMeta::gap), for a PSD.
+//   --rec PREFIX [--rec-format pk48|u64|cs16]: record every bank through wsdr::Recorder with its bank index
+//   (PREFIX.banks: seq, gen, t_utc per bank; README "Recording format"), holes and restarts included. Two
+//   adapters at once: one process each (--bus/--port), then tools/pair_check.py on the two prefixes.
 //   --gapped allows rates the link cannot stream (RxSettings::allow_gapped), e.g. --rate 0 (80 MS/s).
 //   --sink-stall MS:EVERY_MS: the sink sleeps MS every EVERY_MS (it runs on the libusb event thread, so the
 //   host stops collecting: banks go out late, as on a host that pauses now and then). The summary counts the
@@ -37,6 +40,7 @@
 #include <vector>
 
 #include "receiver.h"
+#include "recording.h"
 #include "stream88xx.h"
 #include "stream_cu.h"
 
@@ -55,7 +59,8 @@ int main(int argc, char **argv) {
   double stall_ms = 0, stall_every_ms = 0;
   int bus = -1;
   std::string port;
-  std::string dump;
+  std::string dump, rec_prefix;
+  RecFormat rec_format = RecFormat::pk48;
   for (int i = 1; i < argc; i++) {
     std::string k = argv[i];
     const char *v = i + 1 < argc ? argv[i + 1] : "0";
@@ -95,6 +100,14 @@ int main(int argc, char **argv) {
     else if (k == "--gapped") set.allow_gapped = true;
     else if (k == "--wide20") set.narrow = false;
     else if (k == "--dump") dump = v, i++;
+    else if (k == "--rec") rec_prefix = v, i++;
+    else if (k == "--rec-format") {
+      if (!rec_format_parse(v, rec_format) || rec_format == RecFormat::sigmf) {
+        std::fprintf(stderr, "--rec-format pk48|u64|cs16\n");
+        return 2;
+      }
+      i++;
+    }
     else if (k == "--bus") bus = std::atoi(v), i++;
     else if (k == "--port") port = v, i++;
     else { std::fprintf(stderr, "unknown arg %s\n", k.c_str()); return 2; }
@@ -180,8 +193,32 @@ int main(int argc, char **argv) {
   BankMeta dump_meta; // the dumped run's own centre and rate (a retune or sweep moves the receiver on)
   if (!dump.empty()) // (at most 60 s of it)
     iq.reserve(static_cast<size_t>(std::min(seconds, 60.0) * Receiver::rate_of(set.rate_sel)) * 2);
+  Recorder rec;
+  BankMeta rec_meta; // the last bank recorded (sink thread until stop())
+  if (!rec_prefix.empty()) {
+    RecOpts ro;
+    ro.format = rec_format;
+    ro.prefix = rec_prefix;
+    ro.cu = c.cu;
+    ro.paths = c.paths;
+    ro.fs = Receiver::rate_of(set.rate_sel);
+    ro.centre_hz = set.freq;
+    ro.gain = set.agc ? "AGC" : std::to_string(static_cast<int>(set.gain_db)) + " dB";
+    ro.hw = c.chip;
+    ro.recorder = "wsdr_rxtest";
+    ro.mac = c.mac;
+    ro.index = true;
+    try {
+      rec.start(ro);
+    } catch (const std::exception &e) {
+      std::fprintf(stderr, "%s\n", e.what());
+      return 3;
+    }
+  }
   rx.start([&](const uint8_t *bank, size_t n, const BankMeta &m) {
     const auto t = clk::now();
+    if (!rec_prefix.empty() && rec.push(bank, n, m))
+      rec_meta = m;
     std::memcpy(copy, bank, n); // what a real consumer does: copy, nothing else
     if (hop_ms) {
       uint64_t e = 0, eb = 0;
@@ -328,6 +365,15 @@ int main(int argc, char **argv) {
   }
   const double el = std::chrono::duration<double>(clk::now() - t0).count();
   rx.stop();
+  if (!rec_prefix.empty()) {
+    char x[160];
+    std::snprintf(x, sizeof x, "\"hw_centre_hz\":%.0f,\"shift_hz\":%.0f,\"restarts\":%llu", rec_meta.centre_hz, rec_meta.shift_hz,
+                  static_cast<unsigned long long>(rx.status().restarts));
+    const bool ok = rec.stop(x);
+    const RecInfo ri = rec.info();
+    std::printf("{\"ev\":\"rec\",\"ok\":%d,\"file\":\"%s\",\"samples\":%llu,\"dropped\":%llu,\"error\":\"%s\"}\n", ok, ri.path.c_str(),
+                static_cast<unsigned long long>(ri.samples), static_cast<unsigned long long>(ri.dropped), ri.error.c_str());
+  }
   if (!dump.empty()) {
     FILE *f = std::fopen(dump.c_str(), "wb");
     if (!f || std::fwrite(iq.data(), 2, iq.size(), f) != iq.size())

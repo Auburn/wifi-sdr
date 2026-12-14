@@ -800,6 +800,39 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
 - Back-pressure: page pauses up to ~50 ms cost nothing at 40 MS/s (the ring holds them); 100 ms ones dropped
   ~290 banks each, 0 seq errors, no restart. On USB 2 the link probe picks the same rate as natively.
 
+### Two adapters at once (2 x 8812BU on one host, 2026-12-14, `evidence/dual-adapter/`)
+For receivers that run one decoder per adapter and merge the decoded frames (diversity). Passive: access points
+on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:51:56:61 sat on the stalling port
+(bus 6), B 98:6e:e8:20:8a:be on bus 8; 40 MS/s. Each adapter in its own `wsdr_rxtest --rec` process;
+`tools/pair_check.py` finds the same frames in both recordings and compares.
+- **Capture time (`BankMeta::t_utc`): the same sample agrees between the two adapters to +-26 us. MEASURED.**
+  31 separate recordings of 3 s over an hour (each a fresh open, so a fresh clock anchor), 5 GHz and 2.4 GHz:
+  the mean difference of a recording was between -3.4 and +4.2 us, its spread 7-11 us (sd), and the extremes of
+  all of them -26.2 / +25.3 us. The same in a run's first 100 ms, after a restart, and across holes. A search
+  +-13 ms wide found no second population. So frames of 11-17 ms can be paired by `t_utc` alone on one host;
+  between hosts the difference is the hosts' clock error.
+- **Holes are where the index says. MEASURED.** With B's sink put to sleep 30 ms every second (19 holes of 97-98
+  banks, 1859 banks lost in 20 s) the two sample counters (`seq` x 8192) stayed on one line to 13 samples (sd)
+  through all of them, and `t_utc` stepped over each hole by its length to 0.2 us. One bank off would be 8192.
+- **The crystals: A runs 12.2-13.5 ppm slower than B, the same on the sample clock and on the carrier. MEASURED.**
+  The sample counters drift apart by -12.25 ppm (~490 samples a second at 40 MS/s); the carrier offset between
+  the two (+63.5 kHz at 5190 MHz, +29.7 kHz at 2422 MHz) is -12.23 ppm and -12.28 ppm of the centre. The two
+  figures agreed within 0.06 ppm in 11 of 11 recordings (0.02 typical; 3 s each): LO and ADC clock are one crystal, so one
+  number corrects both. Drift, both adapters warm: -13.46 ppm at 10:10 UTC, about -12.4 from 10:26 to 10:46, -12.25 at 11:12,
+  and 0.1 ppm up and down between recordings a minute apart. Not measured: a cold start.
+- **A second adapter streaming costs the first nothing. MEASURED,** 10 min each at 40 MS/s on bus 8: alone 1
+  restart, 5 banks dropped, 2 stale; with A streaming beside it 1 restart, 4 dropped, 2 stale. Then both for
+  30 min: B 1 restart, 10 banks dropped (6 holes), 3 stale of 8 788 446 banks; A, on the stalling port, 1
+  restart, 1603 dropped (899 holes), 903 stale, 914 RX-DMA pulses, and still streaming at the end. "No fault at
+  all in 30 minutes" is not met by one adapter either: each of B's three runs had one RX-DMA stall the pulse
+  did not free (at 115, 417 and 186 s; a 250 ms hole) and 2-7 that it did, so bus 8 stalls too, about 100
+  times less often than bus 6. A decoder has to take holes anyway.
+- **Bursts at 0 Hz in both adapters at once** (within +-0.6 MHz of DC, 6-10x the noise, a few a second, with no
+  carrier offset between the adapters, so not a signal that came through the mixers). They mark time as well as
+  a frame does; a carrier-offset estimate has to leave the middle 2 MHz out or it reads 0 Hz. Not explained.
+- **Recording to /dev/shm** made the sink stall up to 12 ms in one 12 s run (229 banks lost on bus 8, which
+  loses none otherwise); 3 s recordings lost none. Treat a tmpfs as a slow disk once the page cache is full.
+
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
    0x880 (`docs/la-capture.md`). Conflicting; test both. **Resolved (8822B):** both are live.

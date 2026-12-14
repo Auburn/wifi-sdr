@@ -1,0 +1,4 @@
+# t 140 s
+adapters  A 40:a5:ef:51:56:61  B 98:6e:e8:20:8a:be   40 MS/s at 2422 MHz
+windows   11 with a correlation peak, 0 of them on one line (the rest: another copy of a repeated frame, or a false match)
+too few matches

@@ -1,0 +1,6 @@
+0 6 ['dt  us    mean -1.4  sd 8.9  min -18.6  p5 -15.2  median +1.0  p95 +12.1  max +14.3', '          in the first 100 ms of a run of A: 1 windows, |dt| max 2.1 us', 'runs 1/1  23 windows, 2.7 s:  eps -12.345 ppm (residual 1.75 samples)   df +29768 Hz (sd 494, 22 windows) = -12.291 ppm   difference -0.054 ppm']
+1 51 ['dt  us    mean +4.2  sd 8.4  min -11.9  p5 -10.6  median +5.7  p95 +14.3  max +14.5', 'runs 1/1  19 windows, 2.8 s:  eps -12.306 ppm (residual 1.93 samples)   df +29769 Hz (sd 654, 19 windows) = -12.291 ppm   difference -0.015 ppm']
+2 95 ['dt  us    mean -0.5  sd 8.3  min -10.5  p5 -9.8  median -2.3  p95 +13.5  max +18.6', 'runs 2/1  12 windows, 1.9 s:  eps -12.286 ppm (residual 1.97 samples)   df +29749 Hz (sd 524, 12 windows) = -12.283 ppm   difference -0.004 ppm']
+3 140 too few matches
+4 186 ['dt  us    mean +0.2  sd 7.0  min -13.6  p5 -8.1  median -2.5  p95 +11.1  max +17.2', 'runs 1/1  18 windows, 2.8 s:  eps -12.320 ppm (residual 1.89 samples)   df +29738 Hz (sd 537, 18 windows) = -12.278 ppm   difference -0.042 ppm']
+5 231 ['dt  us    mean +1.6  sd 9.2  min -13.4  p5 -12.5  median +0.5  p95 +16.5  max +18.6', '          in the first 100 ms of a run of A: 1 windows, |dt| max 18.6 us', 'runs 1/1  19 windows, 2.8 s:  eps -12.285 ppm (residual 2.00 samples)   df +29676 Hz (sd 645, 19 windows) = -12.253 ppm   difference -0.033 ppm']
