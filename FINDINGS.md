@@ -830,6 +830,18 @@ on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:
 - **Bursts at 0 Hz in both adapters at once** (within +-0.6 MHz of DC, 6-10x the noise, a few a second, with no
   carrier offset between the adapters, so not a signal that came through the mixers). They mark time as well as
   a frame does; a carrier-offset estimate has to leave the middle 2 MHz out or it reads 0 Hz. Not explained.
+- **Two adjacent spans follow a hopping link across 80 MHz. MEASURED** on an ExpressLRS link (50 Hz, 10 mW, its
+  receiver answering), adapters at 2422 and 2462 MHz (2402-2482), 6 s (`evidence/dual-adapter/elrs/`,
+  `hopscan.py`, `hopfine.py`): 142 of 147 hops seen (131 in both of their slots); the 5 others are what the
+  two channels below 2402 MHz would give (2 of 80: 3.7 expected). Packet interval 20.0002 ms, a hop every 2
+  slots, the receiver's answer in one slot of 4, 78 channels seen, 2402.4 to 2479.4 MHz. Against the link's
+  one slot grid the two adapters' burst starts sit at +2.2 and -1.1 us (sd 8.7 us each, extremes -21 / +22
+  us): the capture times agree in this layout as they do on one channel. Level over the span: within 2 dB to
+  +-17 MHz, 2-7 dB down in the last 2 MHz. Both adapters on the better ports (bus 2, bus 8): no bank lost.
+- **A signal up to 2 MHz outside a 40 MS/s span folds in only ~12 dB down** (same run: every burst on 2440.4
+  and 2441.4 MHz, 1.6 and 0.6 MHz below the upper adapter's span, also showed at 2480.4 and 2481.4 in it, 8 of
+  8; and the mirror case in the lower adapter). With two spans side by side the other adapter tells which is
+  real.
 - **Recording to /dev/shm** made the sink stall up to 12 ms in one 12 s run (229 banks lost on bus 8, which
   loses none otherwise); 3 s recordings lost none. Treat a tmpfs as a slow disk once the page cache is full.
 
