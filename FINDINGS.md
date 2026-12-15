@@ -825,21 +825,35 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
   the port, and a posted transfer comes back `LIBUSB_TRANSFER_NO_DEVICE` with the adapter still there.
 - **Which hosts ask.** The host decides, per port. Linux on this PC's AMD xHCI never does (no `usb3_hardware_lpm_*`
   attributes, the port's timers 0). A kernel driver can forbid it (`disable_hub_initiated_lpm`); a libusb
-  application cannot. fpvDROID's LG G7+ has U1 on; whether its Pixels sleep the link is not known (their
-  `NO_DEVICE` errors with the adapter still there are what a failed U2 wake-up gives here).
+  application cannot. fpvDROID's LG G7+ has U1 on. Its Pixel 8 Pro does not seem to sleep the link at all
+  (below). The Pixels' `NO_DEVICE` errors with the adapter still there are what a failed U2 wake-up gives here,
+  but that is neither shown nor ruled out: none came in the phone runs.
 - **What it costs a stream** (the port's timers set by hand, `lpm.py`; the link state read from the xHC,
   `dwell.py`): a bank's first packet waits for the link to be back in U0. At 40 MS/s a bank ships in up to
   192-194 us with a U1 timeout of 2 to 11 us, against 181 without: the LG G7+'s ~194 us, which ended its banks
   past the ADC's return (12-13 % of them, and a stale bank two later for ~43 % of those; PR #34). At 5 MS/s
   192 against 181. With U2 alone, 5 runs of a 20 s stream ended on a port reset.
-- **The register.** 0xFF08 bit 3 lets U1 in and bit 4 U2 (0x19 after a USB reset; each bit tried alone). It is the
-  8814A's 0xF008, which Realtek's driver clears there; 0xF000.. is not mapped on the 8822B. `Session::open`
+- **The register.** 0xFF08 bit 3 lets U1 in and bit 4 U2 (0x19 after a USB reset here and on the
+  Pixel 8 Pro, 0x1B on the LG G7+ with the same adapter, so bit 1 follows the host; each bit tried alone). It is
+  the 8814A's 0xF008, which Realtek's driver clears there; 0xF000.. is not mapped on the 8822B. `Session::open`
   clears both on a SuperSpeed 8822B, after the bring-up. With them clear the link stays in U0 whatever the
   port's timers: 40 MS/s ships in 180-181 us with U1 = 11 us and U2 on, U2 alone runs without an error, and the
   Receiver at 40 MS/s is as without link sleep (39.95 MS/s, 0 drops, 0 stale in 30 s, both ways).
 - **Not the RX-DMA stall.** With U1 flapping (before the change) there was no stall in 120 s at 20 MS/s or at
-  5 MS/s on a port that does not stall. Not run: a phone; the 8822C and the 8812EU (the register is not checked
-  there, so they are left alone).
+  5 MS/s on a port that does not stall. Not run: the 8822C and the 8812EU (the register is not checked there, so
+  they are left alone).
+- **On phones (fpvDROID's runs, 2026-12-14, PR #59's comment; main a0e48ea against the change, interleaved).** An
+  open by fd does no USB reset, so the bits stay as the last open left them until the port is reset; the main
+  arm set them back at each open.
+  - **LG G7+, 40 MS/s (`wsdr_rxtest --rate 1`, 180 s; 3 runs of main, 4 of the change).** Late banks (the old
+    rule) 3.6-3.8 % -> 0.10-0.14 %. Stale banks 5917-8837 a run (0.7-1 %) -> 11-45. All of it is the bank's first packet: over
+    60 us in 37-39 % of banks -> 5.4 %. Banks shipping in over 195 us: 11 % -> 4 %; past 205 us 0.3 % with sleep
+    (the longest 218-219 us), a handful a run without. Drops the same both ways (0.03-0.05 %).
+  - **Pixel 8 Pro, 5 MS/s (120 s, 3 runs each way).** No change: the first packet takes 50-60 us in 70-80 % of
+    banks either way, so this host does not seem to ask for sleep. No `NO_DEVICE` in the 12 minutes (29 C; in
+    November they came in spells at 33-37 C).
+  - **The stall is as before on both.** G7: 0, 445 and 624 pulses per 180 s on main, 711, 756, 600 and 316 with
+    the change. Pixel: one pulse every 12-13 banks either way. So link sleep is not the phones' stall either.
 
 ### The Receiver in a browser (WebUSB, 8812BU, 2026-12-09, `web/`, `evidence/web/`)
 - The Receiver runs unchanged as WebAssembly. Control transfers go through libusb's Emscripten backend; the
