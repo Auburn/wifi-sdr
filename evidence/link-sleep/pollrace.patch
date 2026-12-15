@@ -1,0 +1,120 @@
+diff --git a/src/bulkin88xx.h b/src/bulkin88xx.h
+index da4729f..cddd2de 100644
+--- a/src/bulkin88xx.h
++++ b/src/bulkin88xx.h
+@@ -40,7 +40,17 @@ public:
+   static constexpr size_t kMinDepth = 64;
+ 
+   InOrderReader(libusb_device_handle *h, libusb_context *ctx, int depth, size_t bytes = 16384)
+-      : _h(h), _ctx(ctx), _want(static_cast<size_t>(std::max(depth, 1))), _bytes(bytes) {}
++      : _h(h), _ctx(ctx), _want(static_cast<size_t>(std::max(depth, 1))), _bytes(bytes) {
++    // EXPERIMENT (pollrace, not for merge): WSDR_POLLRACE=lo:hi[:n] posts n (5) transfers, and once a bank's
++    // trailer is in, posts them again only lo..hi us (uniform) after it: one host poll at a chosen time.
++    if (const char *e = std::getenv("WSDR_POLLRACE")) {
++      unsigned n = 5;
++      if (std::sscanf(e, "%lf:%lf:%u", &_lo, &_hi, &n) >= 2) {
++        _race = true;
++        _want = n;
++      }
++    }
++  }
+   ~InOrderReader() { stop(); }
+ 
+   // Posts the ring. The kernel caps the memory of all posted usbfs transfers system-wide
+@@ -85,6 +95,8 @@ public:
+     int status;
+   };
+   bool next(Done &d, unsigned timeout_ms) {
++    if (_race && _fifo.empty() && !_held.empty())
++      flush();
+     const size_t i = _fifo.front();
+     const auto dl = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+     while (_slots[i].busy) {
+@@ -94,8 +106,17 @@ public:
+       const int rc = libusb_handle_events_timeout_completed(_ctx, &tv, nullptr);
+       if (rc < 0 && rc != LIBUSB_ERROR_INTERRUPTED)
+         throw std::runtime_error(std::string("libusb events: ") + libusb_error_name(rc));
+-      if (late && _slots[i].busy)
++      if (late && _slots[i].busy) {
++        if (_race && _pending) {
++          _pending = false;
++          race_stats().add(_delay, -1);
++        }
+         return false;
++      }
++    }
++    if (_race && _pending) {
++      _pending = false;
++      race_stats().add(_delay, std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - _t_flush).count());
+     }
+     d = {_slots[i].buf.data(), _slots[i].x->actual_length, _slots[i].x->status};
+     return true;
+@@ -103,6 +124,13 @@ public:
+   void release() { // resubmit the head transfer at the tail
+     const size_t i = _fifo.front();
+     _fifo.pop_front();
++    if (_race) {
++      _last_len = _slots[i].x->actual_length;
++      _t_last = std::chrono::steady_clock::now();
++      _held.push_back(i);
++      _done++;
++      return;
++    }
+     submit(i);
+   }
+   void drain(unsigned ms) {
+@@ -139,6 +167,54 @@ public:
+   }
+ 
+ private:
++  struct RaceStats { // per 10 us of delay: flushes, timeouts, and the wait for the first packet after the flush
++    static constexpr int kBins = 400;
++    unsigned n[kBins] = {}, to[kBins] = {};
++    double wsum[kBins] = {}, wmin[kBins];
++    RaceStats() { for (auto &w : wmin) w = 1e9; }
++    void add(double delay, double wait) {
++      const int b = std::min(kBins - 1, std::max(0, static_cast<int>(delay / 10)));
++      n[b]++;
++      if (wait < 0) {
++        to[b]++;
++        std::fprintf(stderr, "pollrace: timeout after a flush at %.1f us\n", delay);
++      } else {
++        wsum[b] += wait;
++        wmin[b] = std::min(wmin[b], wait);
++      }
++    }
++    ~RaceStats() {
++      for (int b = 0; b < kBins; b++)
++        if (n[b])
++          std::fprintf(stderr, "pollrace: delay %4d..%4d us: flushes %6u timeouts %4u wait mean %7.1f min %7.1f us\n", b * 10,
++                       b * 10 + 10, n[b], to[b], n[b] > to[b] ? wsum[b] / (n[b] - to[b]) : 0.0, wmin[b]);
++    }
++  };
++  static RaceStats &race_stats() {
++    static RaceStats s;
++    return s;
++  }
++  void flush() {
++    _delay = 0;
++    if (_done > 2000 && _last_len < 4096) { // armed after the start has settled; only after a trailer
++      _seed = _seed * 6364136223846793005ull + 1442695040888963407ull;
++      _delay = _lo + (_hi - _lo) * static_cast<double>(_seed >> 11) / 9007199254740992.0;
++      const auto target = _t_last + std::chrono::nanoseconds(static_cast<long long>(_delay * 1000));
++      while (std::chrono::steady_clock::now() < target) {
++      }
++      _pending = true;
++    }
++    for (const size_t i : _held)
++      submit(i);
++    _held.clear();
++    _t_flush = std::chrono::steady_clock::now();
++  }
++  bool _race = false, _pending = false;
++  double _lo = 0, _hi = 0, _delay = 0;
++  int _last_len = 0;
++  unsigned long long _done = 0, _seed = 0x9E3779B97F4A7C15ull;
++  std::chrono::steady_clock::time_point _t_last, _t_flush;
++  std::deque<size_t> _held;
+   struct Slot {
+     libusb_transfer *x = nullptr;
+     std::vector<uint8_t> buf;

@@ -154,6 +154,15 @@ void Session::open(const OpenOpts &o) {
     _mac = t;
   }
   _reg = std::make_unique<Reg>(h, _ss);
+  // No USB 3 link sleep. After a reset the chip accepts the host's requests for U1 and U2 (0xFF08 bit 3 and
+  // bit 4; the 8814A's 0xF008, which Realtek's driver clears too), and then wakes the link itself: 3 us in U1,
+  // ~90 us in U2. A host that asks (an LG G7+; never Linux on AMD's xHCI) has the idle link go U0 -> U1 ->
+  // Recovery every ~25 us, 10 us of it in Recovery, and a bank's first packet waits for the link: MEASURED at
+  // 40 MS/s, a bank ships in up to 194 us in place of 181. One U2 exit in ~2400 fails and the port is reset.
+  // With the bits clear the chip refuses and the link stays in U0. (A USB reset sets them again, so this goes
+  // after the bring-up at every open. FINDINGS "USB 3 link sleep".)
+  if (_ss && _chip == "RTL8822B")
+    _reg->m8(0xFF08, 0x18, 0);
 }
 
 void Session::tune(int channel, int bw, int offset) {
