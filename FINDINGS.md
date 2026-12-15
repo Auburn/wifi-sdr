@@ -846,9 +846,10 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
   open by fd does no USB reset, so the bits stay as the last open left them until the port is reset; the main
   arm set them back at each open.
   - **LG G7+, 40 MS/s (`wsdr_rxtest --rate 1`, 180 s; 3 runs of main, 4 of the change).** Late banks (the old
-    rule) 3.6-3.8 % -> 0.10-0.14 %. Stale banks 5917-8837 a run (0.7-1 %) -> 11-45. All of it is the bank's first packet: over
-    60 us in 37-39 % of banks -> 5.4 %. Banks shipping in over 195 us: 11 % -> 4 %; past 205 us 0.3 % with sleep
-    (the longest 218-219 us), a handful a run without. Drops the same both ways (0.03-0.05 %).
+    rule) 3.6-3.8 % -> 0.10-0.14 %. Stale banks 5917-8837 a run (0.7-1 %) -> 11-45. All of it is the bank's
+    first packet: over 60 us in 37-39 % of banks -> 5.4 %. Banks shipping in over 195 us: 11 % -> 4 %; past
+    205 us 0.3 % with sleep (the longest 218-219 us), a handful a run without. Drops the same both ways
+    (0.03-0.05 %).
   - **Pixel 8 Pro, 5 MS/s (120 s, 3 runs each way).** No change: the first packet takes 50-60 us in 70-80 % of
     banks either way, so this host does not seem to ask for sleep. No `NO_DEVICE` in the 12 minutes (29 C; in
     November they came in spells at 33-37 C).
