@@ -445,3 +445,11 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - Built: `RecOpts::index` (`PREFIX.banks`: seq, t_utc, gen per bank; the recording goes on through holes and
   restarts), `wsdr_rxtest --rec`, `tools/pair_check.py`. Left out on purpose: a dual-stream tool, a pair
   tracker, a receiver group, Soapy time, a CaptureClock rate fit.
+
+## 2026-12-17 — MT7922 under zrgravity/mt7922-sdr (desk PC, not a wifi-sdr backend)
+- The desk PC's own MT7922 passed their identity gate and streamed 40 and 80 MS/s continuous (0 drops, 2 s runs) and
+  160 MS/s gapped (PCIe 2.0 x1 limit), 2.4 GHz only. Built for Ubuntu 7.0.0-48 with three of six patch hunks reworked.
+  Wi-Fi and Bluetooth back after `sdr-down.sh`, no reboot. `notes/mt7922-sdr.md`, `evidence/mt7922/`.
+- MEASURED: manual gain finds 1247 802.11b windows where the PHY AGC finds 1; 51-word zero-IQ runs at packet onsets
+  (open). Next: 5 GHz tables read from our die through the stock firmware, then the zero runs, then a benchmark
+  against the 8812BU.
