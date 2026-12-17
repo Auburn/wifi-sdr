@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <tuple>
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
 #include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
@@ -432,7 +432,7 @@ void Receiver::reopen() {
 // thread's priority"). Either needs CAP_SYS_NICE or a limit that allows it (ulimit -r / -e); without them the
 // thread stays as it is, and stderr says so once.
 static void raise_worker_priority() {
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
   sched_param sp{};
   sp.sched_priority = 10;
   rlimit rl{};
