@@ -499,6 +499,9 @@ private:
     std::lock_guard<std::mutex> l(_updm);
     RxSettings s = _rx.settings();
     f(s);
+    // A frequency the client drags keeps the hardware centre up to fs/8 away (5 MHz at 40 MS/s) instead of
+    // ending the run at every 5 MHz step; the Receiver moves to the nearest centre once the drag stops.
+    s.max_shift_hz = Receiver::rate_of(s.rate_sel) / 8;
     _rx.set(s);
     const RxSettings n = _rx.settings(); // (as the hardware takes it)
     const double fs = Receiver::rate_of(n.rate_sel), shift = n.freq - Receiver::centre_for(n, _caps.cu);

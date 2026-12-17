@@ -68,6 +68,8 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
   on the 8822C it restarts the stream (~150 ms).
 - **Tuning:** 2.4 GHz ch 1–14 and 5 GHz ch 16–233 on the 5 MHz synthesizer grid, including the ch 65–99
   gap between the UNII-2 groups (see FINDINGS). The residual (≤ 2.5 MHz) is shifted out digitally.
+  `RxSettings::max_shift_hz` lets a dragged frequency keep the running centre for longer (the Soapy module
+  uses fs / 8) instead of restarting the stream at each 5 MHz step.
 - **Two paths on both adapters:** paths A and B come from the same LA word (the 8812BU streams LA
   dma_type 4 for that, at no extra USB cost). B leads A by ~146 ns on the 8812BU and ~370–400 ns on
   the 8812CU, which the stream does not compensate. On the 8812BU the paths are coherent at 40 MS/s,
