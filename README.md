@@ -154,6 +154,11 @@ sudo cp tools/70-wsdr.rules /etc/udev/rules.d/ && sudo rm -f /etc/udev/rules.d/9
 (`99-wsdr.rules` is the rule's old name: numbered 99 it ran after `73-seat-late.rules`, where `uaccess`
 is turned into an ACL, so only `plugdev` members could open the adapters.)
 
+**Busy hosts.** The Receiver's stream thread asks for real-time priority (`SCHED_FIFO` 10, else nice -10). Root
+gets it. A program run as a user needs `sudo setcap cap_sys_nice+ep PROGRAM` (for a SoapySDR client, the
+client's own binary; not on a filesystem mounted `nosuid`) or an rtprio limit, else it says so once on stderr.
+Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "The stream thread's priority").
+
 **3. Pick a front end.**
 
 ```sh

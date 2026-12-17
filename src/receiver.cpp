@@ -2,10 +2,19 @@
 #include "receiver.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
 #include <tuple>
+
+#if defined(__linux__)
+#include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 #include "ChannelFreq.h"
 #include "stream88xx.h"
@@ -418,7 +427,30 @@ void Receiver::reopen() {
   _s = std::move(s);
 }
 
+// The worker collects the stream: the libusb event loop and the sink run on it. Under full CPU load it lost the
+// CPU for up to 24 ms at a time and banks were dropped; at SCHED_FIFO or nice -10, none (FINDINGS "The stream
+// thread's priority"). Either needs CAP_SYS_NICE or a limit that allows it (ulimit -r / -e); without them the
+// thread stays as it is, and stderr says so once.
+static void raise_worker_priority() {
+#if defined(__linux__)
+  sched_param sp{};
+  sp.sched_priority = 10;
+  rlimit rl{};
+  if (getrlimit(RLIMIT_RTPRIO, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur > 0 && rl.rlim_cur < 10)
+    sp.sched_priority = static_cast<int>(rl.rlim_cur);
+  if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) == 0)
+    return;
+  if (setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), -10) == 0)
+    return;
+  static std::atomic<bool> said{false};
+  if (!said.exchange(true))
+    std::fprintf(stderr, "receiver: the stream thread runs at normal priority (no CAP_SYS_NICE, rtprio or nice "
+                         "limit); on a host whose CPUs are all busy, banks may be dropped\n");
+#endif
+}
+
 void Receiver::worker() {
+  raise_worker_priority();
   struct Done { // the worker ends (stop, Lost, Error): say so in the status
     Receiver *r;
     ~Done() {

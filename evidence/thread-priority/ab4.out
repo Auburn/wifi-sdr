@@ -1,0 +1,24 @@
+== r-nocap1 00:20:20
+      3    thread TS - 0
+{"ev":"rxtest","banks":219082,"msps":39.88,"gens":1,"restarts":0,"drops":0,"gap_banks":0,"gap_events":0,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":1.72,"sink_max_us":2013.6,"stamp_err_max_us":102.5,"stamp_age_max_us":7425.1,"t_utc_first":1797549621.707006,"state":"closed","gave_up":"none","error":"","last_fault":""}
+receiver: the stream thread runs at normal priority (no CAP_SYS_NICE, rtprio or nice limit); on a host whose CPUs are all busy, banks may be dropped
+== r-cap1 00:21:09
+      1    thread FF 10 -
+      2    thread TS - 0
+{"ev":"rxtest","banks":219573,"msps":39.96,"gens":1,"restarts":0,"drops":0,"gap_banks":0,"gap_events":0,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":2.29,"sink_max_us":3046.4,"stamp_err_max_us":22.4,"stamp_age_max_us":3229.1,"t_utc_first":1797549671.298979,"state":"closed","gave_up":"none","error":"","last_fault":""}
+== r-nocap2 00:21:59
+      3    thread TS - 0
+{"ev":"rxtest","banks":218929,"msps":39.85,"gens":1,"restarts":0,"drops":135,"gap_banks":135,"gap_events":6,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":1.62,"sink_max_us":2472.9,"stamp_err_max_us":21.5,"stamp_age_max_us":18097.4,"t_utc_first":1797549720.948308,"state":"closed","gave_up":"none","error":"","last_fault":""}
+receiver: the stream thread runs at normal priority (no CAP_SYS_NICE, rtprio or nice limit); on a host whose CPUs are all busy, banks may be dropped
+== r-cap2 00:22:48
+      1    thread FF 10 -
+      2    thread TS - 0
+{"ev":"rxtest","banks":219561,"msps":39.96,"gens":1,"restarts":0,"drops":0,"gap_banks":0,"gap_events":0,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":1.51,"sink_max_us":41.9,"stamp_err_max_us":23.8,"stamp_age_max_us":283.2,"t_utc_first":1797549770.364308,"state":"closed","gave_up":"none","error":"","last_fault":""}
+== r-nocap3 00:23:38
+      3    thread TS - 0
+{"ev":"rxtest","banks":219009,"msps":39.86,"gens":1,"restarts":0,"drops":28,"gap_banks":28,"gap_events":2,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":1.74,"sink_max_us":9156.8,"stamp_err_max_us":102.5,"stamp_age_max_us":14314.9,"t_utc_first":1797549820.170011,"state":"closed","gave_up":"none","error":"","last_fault":""}
+receiver: the stream thread runs at normal priority (no CAP_SYS_NICE, rtprio or nice limit); on a host whose CPUs are all busy, banks may be dropped
+== r-cap3 00:24:28
+      1    thread FF 10 -
+      2    thread TS - 0
+{"ev":"rxtest","banks":219562,"msps":39.96,"gens":1,"restarts":0,"drops":0,"gap_banks":0,"gap_events":0,"seq_bad":0,"stale":0,"stale_seen":0,"stalls":0,"rxdma_stalls":0,"rxdma_pulses":0,"gain_retries":0,"sink_mean_us":1.55,"sink_max_us":38.8,"stamp_err_max_us":23.6,"stamp_age_max_us":317.8,"t_utc_first":1797549869.586453,"state":"closed","gave_up":"none","error":"","last_fault":""}

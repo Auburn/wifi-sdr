@@ -935,6 +935,25 @@ on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:
 - **Recording to /dev/shm** made the sink stall up to 12 ms in one 12 s run (229 banks lost on bus 8, which
   loses none otherwise); 3 s recordings lost none. Treat a tmpfs as a slow disk once the page cache is full.
 
+### The stream thread's priority (8822B, USB 3, 2026-12-18, `evidence/thread-priority/`)
+- **Under full CPU load banks are dropped.** 40 MS/s through the Receiver with 12 busy loops on a 12-thread
+  Ryzen 5 7640HS: 0-1506 banks dropped per 45-60 s arm (126-1506 in 6 of 8 arms), no restarts; the sink (on
+  the libusb event thread) stalled for up to 24 ms and a bank's last sample was up to 29 ms old when it reached
+  it. Idle: 0 drops.
+- **What helps** (3 runs each, interleaved, under load): nice -10 0 / 0 / 0 drops, the oldest bank ~4 ms;
+  SCHED_FIFO 10 0 / 0 / 0, the oldest 0.5-1.1 ms. The process kept off the CPU that takes the xHCI interrupt:
+  0 / 0 / 12, and 1144 and 1 in two earlier runs. `/dev/cpu_dma_latency` held at 0 (no deep C-states; C3 exit is
+  350 us here): no clear effect (idle 0 and 46, load 188 against 126-1506): the 256 queued transfers (~10 ms)
+  already cover the wake-up. These are the settings w1700k-sdr tunes (loss 2.1 % -> under 0.1 % there).
+- **The Receiver's worker now asks for SCHED_FIFO 10, else nice -10** (Linux). An ordinary user has neither
+  (Ubuntu: `ulimit -r` and `-e` 0), so it takes `setcap cap_sys_nice+ep` on the program (not on a nosuid
+  mount) or an rtprio limit; without them the thread stays as it was and stderr says so once. With the
+  capability, under the same load: 0 / 0 / 0 drops, the oldest bank 0.3-3.2 ms; without, 0 / 135 / 28,
+  7-18 ms (another session's MT7922 SDR ran beside both arms).
+- **Against it.** The sink runs on that thread, so a sink that does real work at SCHED_FIFO takes a CPU from
+  everything else below it; the sink contract (copy and return) already asks for that. Not run: an AppImage
+  (setcap does not survive it), phones (Android's own thread priorities), the 8812CU path, macOS.
+
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
    0x880 (`docs/la-capture.md`). Conflicting; test both. **Resolved (8822B):** both are live.
