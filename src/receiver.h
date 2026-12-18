@@ -77,6 +77,7 @@ struct RxCaps {
   double ship_us = 0;       // USB 2: the latest a bank of open()'s short gapped run finished shipping, from
                             // its due time (BankInfo::end_us; 0: not measured)
   int gapped_min_rate_sel = 6; // fastest rate in gapped mode (8812BU: 0; 8812CU: 1); 6 = none
+  int max_rate_sel = 5;     // slowest rate (MT7922: 1; it streams 80 and 40 MS/s only)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
 };
@@ -241,6 +242,8 @@ public:
   // (BankMeta::igi tells which banks have it).
   void set(const RxSettings &s);
   RxSettings settings() const;
+  // The fixed gain (dB) the hardware takes for these settings, as BankMeta::gain_db will say (-1: agc)
+  double applied_gain_db(const RxSettings &s) const;
   RxStatus status() const;
   // Sweep: step through the hardware centres (Hz), one stream run of dwell_s per step, wrapping
   // around; the other settings (rate, width, gain) stay those of set(). Every run is a new gen and its
@@ -282,7 +285,7 @@ public:
   }
   // The settings as the hardware takes them (open() and set() apply this; check reach on the result).
   RxSettings normalized(RxSettings s) const {
-    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), 5);
+    s.rate_sel = std::clamp(s.rate_sel, lowest_rate_sel(s), _caps.max_rate_sel);
     s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
     return s;
   }
@@ -329,8 +332,12 @@ private:
   // The stream run for these settings follows _live_igi (StreamCfg::live_igi).
   // Not in a sweep: a step's banks keep one gain, as a set() restarts the step.
   bool live_gain(const RxSettings &x, bool sweeping) const {
-    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
+    return !_caps.cu && _mt_fd < 0 && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
   }
+  // MT7922 (receiver_mt7922.cpp): open() and the worker for /dev/mt7921_sdr
+  void mt_open();
+  void mt_worker();
+  int _mt_fd = -1;
 
   Logger_t _log;
   std::unique_ptr<Session> _s;

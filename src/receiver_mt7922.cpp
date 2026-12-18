@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Receiver on a MediaTek MT7922 (PCIe) in SDR mode: the mt-wifi-sdr kernel module's /dev/mt7921_sdr
+// (github.com/snokvist/mt-wifi-sdr, private; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
+// that repo's tools/sdr-up.sh, which takes the host's Wi-Fi and Bluetooth off the card until sdr-down.sh:
+// nothing here loads or unloads it.
+//
+// The banks look like an 8812BU's, so a consumer needs nothing new: 8192 samples, the 8822B LA word layout
+// (path A I/Q [11:0]/[23:12], path B [35:24]/[47:36]), chain 0 as path A and chain 1 as path B. The card's
+// words are 14-bit with bits 1:0 always zero, so the 12-bit fields lose nothing; full scale is the same.
+//   rate_sel 1: 40 MS/s, both chains (CHAIN 2: the dual tap, before the digital gain).
+//   rate_sel 0: 80 MS/s, chain 0 only (paths 1; tap 4 at digital gain 0, the dual tap's level).
+// No slower rates (max_rate_sel 1): the card streams 40 and 80 MS/s only, and nothing decimates here yet.
+// The hardware centre is the 8812BU's for the same settings (channel_for / centre_of, the 5 MHz raster), so
+// shift_hz, reach and offset tuning mean what they mean on an 8812BU; it must also lie in one of the card's
+// bands (2390-2500, 5150-5850, 5925-6440 MHz), else the run is an Error until the settings change.
+// Gain: fixed (manual) LNA 0..4 + LPF 0..8 from gain_db, the table below; agc hands gain to the card's AGC.
+// A change of gain, or of centre within one band, goes to the running stream (GAIN: the module restarts the
+// capture, a few ms; TUNE: no stop), and the next 2 ms are thrown away; a new rate or band stops and starts it
+// (~320 ms). Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
+#include "receiver.h"
+
+#include <algorithm>
+#include <cerrno>
+#include <cstring>
+#include <stdexcept>
+#include <vector>
+
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include "mt7921_sdr_ioctl.h"
+#endif
+
+#include "stream88xx.h"
+
+namespace wsdr {
+
+void note_gen(uint32_t g);
+uint32_t gen_max();
+void raise_worker_priority();
+
+namespace {
+using clk = std::chrono::steady_clock;
+
+// Gain (dB) over LNA 0 / LPF 0, measured with a radiated CW at 5805 and 6145 MHz on both chains (mt-wifi-sdr
+// evidence/2026-12-18-gaincal): LNA steps within 1-3 dB between chains and bands, LPF 1.9 dB a step within
+// 0.2 dB. LPF 9 is 2.5 dB *below* LPF 0, so it is not used.
+constexpr double kLnaDb[5] = {0, 7.6, 13.4, 20.2, 26.1};
+constexpr double kLpfStepDb = 1.9;
+constexpr int kLpfMax = 8;
+constexpr double kMtGainMax = 26.1 + kLpfMax * kLpfStepDb;
+
+struct MtGain {
+  int lna, lpf;
+  double db;
+};
+// The most LNA that fits (it gives the best C/N0 per dB, measured), then LPF to the nearest step.
+MtGain mt_gain(double db) {
+  db = std::clamp(db, 0.0, kMtGainMax);
+  int lna = 0;
+  while (lna < 4 && kLnaDb[lna + 1] <= db + 0.5)
+    lna++;
+  const int lpf = std::clamp(static_cast<int>(std::lround((db - kLnaDb[lna]) / kLpfStepDb)), 0, kLpfMax);
+  return {lna, lpf, kLnaDb[lna] + lpf * kLpfStepDb};
+}
+
+// The card's band (0: 2.4, 1: 5, 2: 6 GHz) for a centre, or -1. TUNE stays within one; across them the
+// module stops and restarts the stream (a PHY write), so the worker does that itself.
+int mt_band(double centre_hz) {
+  const double m = centre_hz / 1e6;
+  return m >= 2390 && m <= 2500 ? 0 : m >= 5150 && m <= 5850 ? 1 : m >= 5925 && m <= 6440 ? 2 : -1;
+}
+
+// One card word: I [29:16], Q [13:0], 14-bit two's complement, bits 1:0 zero -> the 12-bit fields.
+inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast<uint64_t>((w >> 2) & 0xfffu) << 12); }
+} // namespace
+
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+
+void Receiver::mt_open() {
+  const int fd = ::open(kMt7922Dev, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    const int e = errno;
+    set_state(RxState::Closed);
+    const std::string why = std::string(kMt7922Dev) + ": " + std::strerror(e) +
+                            (e == ENOENT ? " (SDR mode is off: mt-wifi-sdr tools/sdr-up.sh)" : "");
+    throw OpenError(e == ENOENT ? OpenError::NotFound : e == EACCES || e == EPERM ? OpenError::Permission
+                                                                                   : OpenError::Busy,
+                    why);
+  }
+  mt7921_sdr_info info{};
+  if (::ioctl(fd, MT7921_SDR_INFO, &info) != 0) {
+    const int e = errno;
+    ::close(fd);
+    set_state(RxState::Closed);
+    throw std::runtime_error(std::string(kMt7922Dev) + ": INFO failed: " + std::strerror(e));
+  }
+  _mt_fd = fd;
+  _caps = {};
+  _caps.pid = kPidMt7922;
+  _caps.superspeed = true; // (PCIe: as fast as a USB 3 link for every rate it has)
+  _caps.chip = "MT7922";
+  _caps.min_rate_sel = 0;
+  _caps.max_rate_sel = 1;
+  _caps.gapped_min_rate_sel = 6;
+  _caps.paths = 2;
+  _caps.gain_step = kLpfStepDb;
+  _caps.gain_max = kMtGainMax;
+  _hw_channel = 0;
+  _gen = gen_max(); // (the first run is numbered above every earlier one)
+  _open = true;
+  std::lock_guard<std::mutex> l(_m);
+  _sweep.clear();
+  _sweep_step = 0;
+  _sweep_pass = 0;
+  _set = normalized(_set);
+  _st.state = RxState::Closed;
+}
+
+void Receiver::mt_worker() {
+  struct Done {
+    Receiver *r;
+    ~Done() {
+      std::lock_guard<std::mutex> l(r->_m);
+      r->_st.running = false;
+    }
+  } done{this};
+  raise_worker_priority();
+  constexpr size_t kBank = Stream8822b::kBankSamples;
+  std::vector<uint64_t> bank(kBank);
+  std::vector<uint32_t> buf(1 << 18); // 1 MiB a read
+  int consecutive_faults = 0;
+  const auto fault = [&](const std::string &why, bool lost) {
+    std::lock_guard<std::mutex> l(_m);
+    _st.restarts++;
+    _st.last_fault = why;
+    _st.error = why;
+    if (lost) {
+      _st.state = RxState::Lost;
+      _st.gave_up = RxGaveUp::AdapterLost;
+    } else if (++consecutive_faults >= 5) {
+      _st.state = RxState::Error;
+      _st.gave_up = RxGaveUp::StreamFailing;
+    } else {
+      _st.state = RxState::Starting;
+    }
+    return lost || consecutive_faults >= 5;
+  };
+  // Throw away what the card sends for ms after a change on a running stream (GAIN restarts the capture
+  // inside the module; TUNE leaves the synthesizer settling): samples from before it must not carry the
+  // new settings' meta.
+  const auto discard_for = [&](int ms) {
+    const auto end = clk::now() + std::chrono::milliseconds(ms);
+    while (clk::now() < end) {
+      pollfd p{_mt_fd, POLLIN, 0};
+      if (::poll(&p, 1, 5) > 0 && (p.revents & POLLIN) && ::read(_mt_fd, buf.data(), buf.size() * 4) < 0 &&
+          errno != EINTR && errno != EAGAIN)
+        break;
+    }
+  };
+  const auto stop_drain = [&] {
+    ::ioctl(_mt_fd, MT7921_SDR_STOP);
+    for (pollfd p{_mt_fd, POLLIN, 0}; ::poll(&p, 1, 0) > 0 && (p.revents & POLLIN);)
+      if (::read(_mt_fd, buf.data(), buf.size() * 4) <= 0)
+        break;
+  };
+  // The running stream (running: started and not stopped since)
+  bool running = false, run_both = false, run_agc = false;
+  int run_band = -1, run_lna = -1, run_lpf = -1;
+  double run_centre = 0;
+  while (_active) {
+    for (;;) { // let a burst of setter calls settle
+      clk::time_point last;
+      {
+        std::lock_guard<std::mutex> l(_m);
+        last = _last_change;
+      }
+      if (!_active || clk::now() - last >= std::chrono::milliseconds(30))
+        break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    if (!_active)
+      break;
+    _restart = false;
+    RxSettings cur;
+    uint32_t gen, cfg, pass = 0, sweep_id = 0;
+    int step = -1;
+    double dwell_s = 0, gap_s = 0;
+    {
+      std::lock_guard<std::mutex> l(_m);
+      cur = _set;
+      if (!_sweep.empty()) {
+        step = static_cast<int>(_sweep_step % _sweep.size());
+        cur.freq = _sweep[step];
+        pass = _sweep_pass;
+        sweep_id = _sweep_id;
+        dwell_s = _dwell_s;
+        gap_s = _gap_s;
+      }
+      gen = ++_gen;
+      note_gen(gen);
+      cfg = _cfg;
+      _st.step = step;
+      _st.pass = pass;
+    }
+    const int width = width_of(cur, false);
+    const int ch = channel_for(cur.freq, width);
+    const double centre = centre_of(ch);
+    const bool both = cur.rate_sel >= 1;
+    const double fs = both ? 40e6 : 80e6;
+    const int band = mt_band(centre);
+    if (band < 0) {
+      if (running)
+        stop_drain();
+      running = false;
+      {
+        std::lock_guard<std::mutex> l(_m);
+        _st.state = RxState::Error;
+        _st.error = "MT7922: centre " + std::to_string(static_cast<int>(centre / 1e6)) +
+                    " MHz is outside its bands (2390-2500, 5150-5850, 5925-6440 MHz)";
+        _st.cfg = cfg;
+      }
+      while (_active && !_restart)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      continue;
+    }
+    const MtGain g = mt_gain(cur.gain_db);
+    const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
+    bool ok = true;
+    if (running && run_both == both && run_band == band) {
+      // the same rate and band: change the running stream instead of a stop and start (~320 ms)
+      bool changed = false;
+      if (cur.agc != run_agc || (!cur.agc && (g.lna != run_lna || g.lpf != run_lpf))) {
+        ok = ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0;
+        changed = true;
+      }
+      if (ok && centre != run_centre) {
+        const uint64_t hz = static_cast<uint64_t>(std::llround(centre));
+        ok = ::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) == 0;
+        changed = true;
+      }
+      if (ok && changed)
+        discard_for(2);
+    } else {
+      if (running)
+        stop_drain();
+      running = false;
+      const uint32_t chain = both ? 2 : 0;
+      const mt7921_sdr_start st{both ? 40u : 80u, static_cast<uint32_t>(std::lround(centre / 1e6))};
+      ok = ::ioctl(_mt_fd, MT7921_SDR_CHAIN, &chain) == 0 && ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0 &&
+           ::ioctl(_mt_fd, MT7921_SDR_START, &st) == 0;
+    }
+    if (!ok) {
+      const int e = errno;
+      if (running)
+        stop_drain();
+      running = false;
+      if (fault(std::string("MT7922 start / change failed: ") + std::strerror(e), e == ENODEV))
+        break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+      continue;
+    }
+    running = true;
+    run_both = both;
+    run_band = band;
+    run_agc = cur.agc;
+    run_lna = g.lna;
+    run_lpf = g.lpf;
+    run_centre = centre;
+    mt7921_sdr_info info0{};
+    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
+    BankMeta meta;
+    meta.gen = gen;
+    meta.cfg = cfg;
+    meta.fs = fs;
+    meta.centre_hz = centre;
+    meta.shift_hz = cur.freq - centre;
+    meta.paths = both ? 2 : 1;
+    meta.step = step;
+    meta.pass = pass;
+    meta.gain_db = cur.agc ? -1 : g.db;
+    CaptureClock cc(static_cast<double>(kBank) / fs, false);
+    {
+      std::lock_guard<std::mutex> l(_m);
+      _st.state = RxState::Streaming;
+      _st.error.clear();
+      _st.gen = gen;
+      _st.cfg = cfg;
+      _st.channel = ch;
+      _st.width = width;
+      _st.centre_hz = centre;
+      _st.fs = fs;
+      _st.gapped = false;
+    }
+    _hw_channel = ch;
+    _hw_width = width;
+    uint64_t seq = 0;
+    size_t fill = 0;
+    bool have_half = false; // both chains: a chain 0 word whose chain 1 word is in the next read
+    uint32_t half = 0;
+    std::string why;
+    bool lost = false;
+    const auto t_start = clk::now();
+    auto t_info = t_start, t_data = t_start;
+    bool step_done = false;
+    while (_active && !_restart) {
+      if (step >= 0 && clk::now() - t_start >= std::chrono::duration<double>(dwell_s)) {
+        step_done = true;
+        break;
+      }
+      pollfd p{_mt_fd, POLLIN, 0};
+      const int pr = ::poll(&p, 1, 50);
+      if (pr < 0 && errno != EINTR) {
+        why = std::string("poll: ") + std::strerror(errno);
+        break;
+      }
+      if (pr <= 0 || !(p.revents & POLLIN)) {
+        if (p.revents & (POLLERR | POLLHUP)) {
+          why = "device gone";
+          lost = true;
+          break;
+        }
+        if (clk::now() - t_data > std::chrono::seconds(1)) {
+          why = "no samples for 1 s";
+          break;
+        }
+        continue;
+      }
+      const ssize_t n = ::read(_mt_fd, buf.data(), buf.size() * 4);
+      if (n < 0) {
+        if (errno == EINTR || errno == EAGAIN)
+          continue;
+        why = std::string("read: ") + std::strerror(errno);
+        lost = errno == ENODEV;
+        break;
+      }
+      t_data = clk::now();
+      const size_t words = static_cast<size_t>(n) / 4;
+      for (size_t i = 0; i < words; i++) {
+        const uint32_t w = buf[i];
+        if (both) {
+          if (!have_half) {
+            half = w;
+            have_half = true;
+            continue;
+          }
+          have_half = false;
+          bank[fill++] = mt_iq12(half) | (mt_iq12(w) << 24);
+        } else {
+          bank[fill++] = mt_iq12(w);
+        }
+        if (fill == kBank) {
+          fill = 0;
+          meta.seq = seq++;
+          meta.t_utc = cc.stamp(utc_now(), 0, 0);
+          _sink(reinterpret_cast<const uint8_t *>(bank.data()), kBank * 8, meta);
+          std::lock_guard<std::mutex> l(_m);
+          _st.banks++;
+        }
+      }
+      if (t_data - t_info >= std::chrono::milliseconds(100)) { // the card's own loss counters
+        t_info = t_data;
+        mt7921_sdr_info info{};
+        if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
+            (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
+          why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
+                std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
+                std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
+          break;
+        }
+      }
+    }
+    {
+      std::lock_guard<std::mutex> l(_m);
+      if (step_done && _sweep_id == sweep_id && !_sweep.empty() && ++_sweep_step >= _sweep.size()) {
+        _sweep_step = 0;
+        _sweep_pass++;
+      }
+    }
+    if (step_done && gap_s > 0 && !_restart && _active) { // the gap: the card idle
+      stop_drain();
+      running = false;
+      std::this_thread::sleep_for(std::chrono::duration<double>(gap_s));
+    }
+    if (why.empty()) {
+      consecutive_faults = 0;
+      continue; // next sweep step, settings change or stop
+    }
+    stop_drain();
+    running = false;
+    if (seq > 0) // it ran: count this fault as the first of a new row
+      consecutive_faults = 0;
+    if (fault("stream fault (restarting): " + why, lost))
+      break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  if (running)
+    stop_drain();
+}
+
+double Receiver::applied_gain_db(const RxSettings &s) const {
+  if (s.agc)
+    return -1;
+  if (_mt_fd >= 0)
+    return mt_gain(s.gain_db).db;
+  return gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
+}
+
+#else
+
+void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
+void Receiver::mt_worker() {}
+double Receiver::applied_gain_db(const RxSettings &s) const {
+  return s.agc ? -1 : gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
+}
+
+#endif
+
+} // namespace wsdr

@@ -153,11 +153,13 @@ static double probe_ship_us(Session &s, const RxCaps &caps, RxSettings v, int wi
 // of the process has used, so a close and reopen never repeats the last run's number (a consumer that
 // resets on a new gen, like a spectrum, would keep the old run's frequency range).
 static std::atomic<uint32_t> g_gen_max{0};
-static void note_gen(uint32_t g) {
+void note_gen(uint32_t g) { // (also receiver_mt7922.cpp)
   uint32_t m = g_gen_max.load();
   while (m < g && !g_gen_max.compare_exchange_weak(m, g)) {
   }
 }
+
+uint32_t gen_max() { return g_gen_max.load(); } // (receiver_mt7922.cpp)
 
 double Receiver::centre_of(int centre) { return devourer::chan_to_freq(centre) * 1e6; }
 
@@ -220,6 +222,10 @@ void Receiver::open(uint16_t pid, const RxSettings &initial, int bus, const std:
     _st = {};
     _st.state = RxState::Opening;
     _gain_retries = 0;
+  }
+  if (pid == kPidMt7922) { // (bus, port, sys_fd: not USB)
+    mt_open();
+    return;
   }
   const bool cu = jaguar3_pid(pid); // 8812CU and 8812EU: the 8822C path throughout
   OpenOpts o;
@@ -297,12 +303,15 @@ void Receiver::close() {
   stop();
   _open = false;
   _s.reset();
+  if (_mt_fd >= 0)
+    ::close(_mt_fd);
+  _mt_fd = -1;
   std::lock_guard<std::mutex> l(_m);
   _st.state = RxState::Closed;
 }
 
 void Receiver::start(BankSink sink) {
-  if (!_s)
+  if (!_s && _mt_fd < 0)
     throw std::logic_error("Receiver::start before open");
   if (_worker.joinable()) {
     {
@@ -320,7 +329,7 @@ void Receiver::start(BankSink sink) {
   }
   _active = true;
   _restart = false;
-  _worker = std::thread([this] { worker(); });
+  _worker = std::thread([this] { _mt_fd >= 0 ? mt_worker() : worker(); });
 }
 
 void Receiver::stop() {
@@ -405,6 +414,8 @@ static constexpr double kGridMinListen = 0.05;
 void Receiver::sweep(const std::vector<double> &centres, double dwell_s, double gap_s, SweepGrid grid) {
   if (gap_s < 0)
     throw std::invalid_argument("sweep: the gap must be >= 0");
+  if (grid.period_s > 0 && _mt_fd >= 0)
+    throw std::invalid_argument("sweep grid: not on the MT7922 (dwell sweeps only)");
   if (grid.period_s > 0 && grid.period_s <= gap_s + kGridMinListen)
     throw std::invalid_argument("sweep grid: the period must be longer than the gap + 50 ms");
   {
@@ -449,7 +460,7 @@ void Receiver::reopen() {
 // CPU for up to 24 ms at a time and banks were dropped; at SCHED_FIFO or nice -10, none (FINDINGS "The stream
 // thread's priority"). Either needs CAP_SYS_NICE or a limit that allows it (ulimit -r / -e); without them the
 // thread stays as it is, and stderr says so once.
-static void raise_worker_priority() {
+void raise_worker_priority() { // (also receiver_mt7922.cpp)
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
   sched_param sp{};
   sp.sched_priority = 10;
