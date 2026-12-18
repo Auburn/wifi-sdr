@@ -345,8 +345,11 @@ void Receiver::set(const RxSettings &s) {
       // it, and the restart to the nearest one comes once the changes stop.
       const bool here = channel_for(n.freq, width_of(n, _caps.cu)) == _st.channel;
       same_hw = here || (n.max_shift_hz > 0 && std::abs(n.freq - _st.centre_hz) < n.max_shift_hz);
-      if (same_hw)
-        _recentre_at = here ? clk::time_point{} : clk::now() + std::chrono::milliseconds(kRecentreMs);
+      // (only a frequency that moves puts the restart off: a repeated one or a live gain change does not)
+      if (here)
+        _recentre_at = {};
+      else if (same_hw && n.freq != _set.freq)
+        _recentre_at = clk::now() + std::chrono::milliseconds(kRecentreMs);
     }
     _set = n;
     _live_igi = igi_for(n.gain_db, _caps.cu);
