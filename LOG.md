@@ -467,3 +467,14 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - Soapy: one TX channel (CS16, CF32); a burst goes out at SOAPY_SDR_END_BURST or deactivateStream; refused while RX is active.
 - On the card, 3 s bursts at 5 MS/s: 24.2 dB in mt-wifi-sdr's link benchmark through Soapy and 24.2 through the module's own tool (four
   each, alternating); RX before and after TX on one device 2 s at 40 MS/s without an error.
+
+## 2026-12-18 — MT7922: grid sweeps, the card id, sample gaps
+- `Receiver::sweep` with a grid runs on the MT7922. At 150, 300, 500 and 1000 ms with gap 0 a step loses ~13.5 ms within a band, up
+  to 25 ms between 5 and 6 GHz and 38 ms into 2.4 GHz; with a 50 ms gap nothing more. 0 late steps. A step outside the card's bands
+  is an Error for its time, then the sweep goes on (it stopped there before). `BankMeta::seq` counts on across runs.
+- `RxCaps::mac` from the module parameter `sdr_mac` (mt-wifi-sdr d8b18f4 or later; else empty).
+- MEASURED: the card's program pauses 0.7-1.6 ms now and then (normally 2 us a turn) and loses samples ("device gaps"). Not from
+  retuning: 2 in 384 s with the stream left alone, 7 in 468 s with a TUNE every 40 ms (no clear difference). Cause open.
+- The Receiver read the card's loss counters every 100 ms, so banks after a gap went out as continuous for up to that long, and a gap
+  late in a sweep step was never reported. Now before every delivery. With the sink held for 1 s: banks up to 1000 ms old before,
+  3 ms now. CPU for that: no more than the run-to-run spread plus ~0.01 s a second.

@@ -330,12 +330,12 @@ void Receiver::mt_worker() {
     run_band = band;
     run_gain = gs;
     run_centre = centre;
+    mt7921_sdr_info info0{};
+    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
     if (retuned || grid)
       discard(slot_start);
     if (grid && (!_active || _restart))
       continue; // stopped or changed while waiting: take the slot again from the top
-    mt7921_sdr_info info0{};
-    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
     BankMeta meta;
     meta.gen = gen;
     meta.cfg = cfg;
@@ -369,7 +369,7 @@ void Receiver::mt_worker() {
     std::string why;
     bool lost = false;
     const auto t_start = clk::now();
-    auto t_info = t_start, t_data = t_start;
+    auto t_data = t_start;
     bool step_done = false;
     while (_active && !_restart && !step_done) {
       if (step >= 0 && !grid && clk::now() - t_start >= std::chrono::duration<double>(dwell_s)) {
@@ -403,6 +403,15 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
+      // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
+      mt7921_sdr_info info{};
+      if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
+          (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
+        why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
+              std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
+              std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
+        break;
+      }
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
@@ -438,17 +447,6 @@ void Receiver::mt_worker() {
           step_done = grid && meta.t_utc + bank_s >= slot_end;
           std::lock_guard<std::mutex> l(_m);
           _st.banks++;
-        }
-      }
-      if (t_data - t_info >= std::chrono::milliseconds(100)) { // the card's own loss counters
-        t_info = t_data;
-        mt7921_sdr_info info{};
-        if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
-            (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
-          why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
-                std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
-                std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
-          break;
         }
       }
     }
