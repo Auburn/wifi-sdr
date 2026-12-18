@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <fstream>
 #include <stdexcept>
 #include <vector>
 
@@ -111,6 +112,8 @@ void Receiver::mt_open() {
   _caps.paths = 2;
   _caps.gain_step = kLpfStepDb;
   _caps.gain_max = kMtGainMax;
+  std::ifstream tx("/sys/module/mt7921e/parameters/sdr_tx");
+  _caps.tx = tx.get() == 'Y';
   _hw_channel = 0;
   _gen = gen_max(); // (the first run is numbered above every earlier one)
   _open = true;
@@ -120,6 +123,23 @@ void Receiver::mt_open() {
   _sweep_pass = 0;
   _set = normalized(_set);
   _st.state = RxState::Closed;
+}
+
+TxResult Receiver::send(const int16_t *iq, size_t n, double rate) {
+  if (!(rate >= kTxMinRate && rate <= kTxMaxRate) || n == 0 || static_cast<double>(n) > kTxMaxS * rate)
+    throw std::invalid_argument("send: 50 kS/s to 5.85 MS/s and at most 8 s");
+  if (_mt_fd < 0 || !_caps.tx)
+    throw std::runtime_error("send: transmit is not available (an MT7922 with transmit allowed: SDR_TX=1 tools/sdr-up.sh)");
+  if (_active)
+    throw std::runtime_error("send: stop the receive stream first");
+  const uint64_t hz = static_cast<uint64_t>(kTxHz);
+  mt7921_sdr_tx t{};
+  t.samples = reinterpret_cast<uintptr_t>(iq);
+  t.count = static_cast<uint32_t>(n);
+  t.rate = static_cast<uint32_t>(std::lround(rate));
+  if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (::ioctl(_mt_fd, MT7921_SDR_TX, &t) != 0 && errno != EINTR))
+    throw std::runtime_error(std::string("send: ") + std::strerror(errno));
+  return {t.played, t.elapsed_us, t.end, t.late, t.ring_low, t.restarts};
 }
 
 void Receiver::mt_worker() {
@@ -425,6 +445,7 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 
 void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
 void Receiver::mt_worker() {}
+TxResult Receiver::send(const int16_t *, size_t, double) { throw std::runtime_error("send: MT7922 on Linux only"); }
 double Receiver::applied_gain_db(const RxSettings &s) const {
   return s.agc ? -1 : gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
 }
