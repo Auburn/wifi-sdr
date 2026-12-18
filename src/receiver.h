@@ -80,6 +80,17 @@ struct RxCaps {
   int max_rate_sel = 5;     // slowest rate (MT7922: 1; it streams 80 and 40 MS/s only)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
+  bool tx = false;          // Receiver::send works (MT7922 whose module was loaded with transmit allowed)
+};
+
+// What a transmit burst did (Receiver::send)
+struct TxResult {
+  uint32_t played = 0;     // samples sent
+  uint32_t elapsed_us = 0;
+  uint32_t end = 0;        // 1 all sent, 2 stopped by a signal, 3 time limit, 4 the host fed too slowly
+  uint32_t late = 0;       // samples more than 125 ns late
+  uint32_t ring_low = 0;   // fewest samples left in the card's buffer (of 24576) while more were to come
+  uint32_t restarts = 0;   // times the transmitter had not come on and was started again
 };
 
 enum class RxState { Closed, Opening, Starting, Streaming, Lost, Error };
@@ -232,6 +243,13 @@ public:
   void limit_continuous(double fs) { _limit_fs = fs; }
   bool is_open() const { return _open; }
   RxCaps caps() const { return _caps; }
+
+  // Sends one burst of interleaved int16 I, Q (n samples) and returns when the transmitter is off again. MT7922 only, and only
+  // if RxCaps::tx: its module holds it to kTxHz, the lowest power and kTxMaxS, for tests the owner has approved. Not while
+  // streaming (stop() first). Runs on the caller's thread, so a signal there ends it early. Throws std::invalid_argument for
+  // a rate or length out of range, std::runtime_error when the burst could not be sent.
+  TxResult send(const int16_t *iq, size_t n, double rate);
+  static constexpr double kTxHz = 5805e6, kTxMaxS = 8, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;
 
   void start(BankSink sink); // worker thread; no-op if running (after Lost/Error: a new worker)
   void stop();               // joins the worker

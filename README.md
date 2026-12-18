@@ -90,7 +90,9 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
   plug. `wsdr::request_usb3()` switches it to USB 3, as rtw88 does at probe; `request_usb2()` switches it
   back without a replug (`build/wsdr_usbmode --bus N --port P --to 2|3`).
 
-TX is out of scope. The chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`).
+The Realtek chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`). The MT7922 can send bursts of any I/Q
+(`Receiver::send`, and a TX channel in the Soapy module; `tools/soapy_tx.py`): 50 kS/s to 5.85 MS/s, at most 8 s each, and its
+kernel module allows only 5805 MHz at the lowest power, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
 
 ## Front ends
 

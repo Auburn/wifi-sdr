@@ -25,9 +25,9 @@ struct mt7921_sdr_info {
 /* manual = 0 hands gain back to the PHY's AGC. Steps are approximate (measured). */
 struct mt7921_sdr_gain {
 	__u32 manual;
-	__u32 lna;		/* 0..4, ~6 dB per step */
-	__u32 lpf;		/* 0..9, ~2 dB per step */
-	__s32 digital;		/* -32..31, ~1 dB per step */
+	__u32 lna;		/* 0..4: 0, 7.6, 13.4, 20.2, 26.1 dB (measured, +-1.5) */
+	__u32 lpf;		/* 0..8: 1.9 dB per step; 9 is 2.5 dB *below* 0 (measured) */
+	__s32 digital;		/* -32..31, 1.0 dB per step (taps 4 / 5 only) */
 };
 
 #define MT7921_SDR_START	_IOW('S', 1, struct mt7921_sdr_start)
@@ -44,5 +44,23 @@ struct mt7921_sdr_gain {
  * ~1.3 us zero runs at frame starts: bring-up clears chain 0 CSD 0x83000124 [27:24]. Applied at START:
  * stops and restarts a running stream. */
 #define MT7921_SDR_CHAIN	_IOW('S', 6, __u32)
+
+/* One transmit burst from chain 0, for owner-approved tests: only with the module parameter mt7921e.sdr_tx=1 (-EPERM
+ * without), only with 5805 MHz tuned (TUNE; -ERANGE otherwise), at the tone generator's lowest power and for at most 8 s.
+ * Not while a stream runs (-EBUSY). Blocks until the burst is over and the transmitter is off again, whatever ended it; a
+ * signal ends it within 98304 samples / rate + a few ms (-EINTR, results filled in). */
+struct mt7921_sdr_tx {
+	__u64 samples;		/* user pointer: interleaved __s16 I, Q; full scale is 1/4 of the DAC's (9 bits + sign kept) */
+	__u32 count;		/* samples */
+	__u32 rate;		/* samples/s, 50000..5850000; the card's is 2^25 * 1000 / round(2^25 * 1000 / rate) */
+	/* results */
+	__u32 played;
+	__u32 elapsed_us;
+	__u32 end;		/* 1 all played, 2 stopped, 3 time limit, 4 the host fed too slowly */
+	__u32 late;		/* samples more than 125 ns late */
+	__u32 ring_low;		/* fewest samples left in the card's buffer (of 24576) while more were to come */
+	__u32 restarts;		/* times the transmitter had not come on and was started again */
+};
+#define MT7921_SDR_TX		_IOWR('S', 7, struct mt7921_sdr_tx)
 
 #endif

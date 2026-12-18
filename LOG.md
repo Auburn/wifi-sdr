@@ -460,3 +460,10 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   6400 and 2437 MHz and at 80 MS/s: 0 overflows; GNU Radio 3 s+ at 40 and 80 MS/s at full rate. The 8812BU at 40 MS/s as before.
 - `Receiver::channel_for` held the MT7922 to the Realtek chips' top centre (6155 MHz at 40 MHz width): it now goes to 6440 (`mt`
   argument, also on `centre_for` / `in_reach`). The card's driver reports 6400 MHz tuned; no known signal was received up there.
+
+## 2026-12-18 — MT7922: transmit bursts (`Receiver::send`, Soapy TX)
+- `Receiver::send` passes int16 I/Q to the module's new MT7921_SDR_TX call, which enforces 5805 MHz, the lowest power and 8 s, and
+  switches the transmitter off whatever happens. `RxCaps::tx` says whether the module was loaded with transmit allowed.
+- Soapy: one TX channel (CS16, CF32); a burst goes out at SOAPY_SDR_END_BURST or deactivateStream; refused while RX is active.
+- On the card: four 3 s bursts at 5 MS/s on air, 24.1-24.2 dB in mt-wifi-sdr's link benchmark (the module's own tool gave 24.9-25.0
+  earlier that evening; not compared side by side); RX before and after TX on one device 2 s at 40 MS/s without an error.
