@@ -157,6 +157,9 @@ is turned into an ACL, so only `plugdev` members could open the adapters.)
 **Busy hosts.** The Receiver's stream thread asks for real-time priority (`SCHED_FIFO` 10, else nice -10). Root
 gets it. A program run as a user needs `sudo setcap cap_sys_nice+ep PROGRAM` (for a SoapySDR client, the
 client's own binary; not on a filesystem mounted `nosuid`) or an rtprio limit, else it says so once on stderr.
+Do not set it on a shared interpreter such as `python3` (every script would get it; a program with a file
+capability also ignores `LD_LIBRARY_PATH` / `LD_PRELOAD`): for those, give the user an rtprio limit instead
+(`/etc/security/limits.d`, e.g. `@audio - rtprio 20`).
 Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "The stream thread's priority").
 
 **3. Pick a front end.**

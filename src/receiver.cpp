@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
@@ -438,9 +439,18 @@ static void raise_worker_priority() {
   rlimit rl{};
   if (getrlimit(RLIMIT_RTPRIO, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur > 0 && rl.rlim_cur < 10)
     sp.sched_priority = static_cast<int>(rl.rlim_cur);
+  // Never lower what the process was given (chrt -f 50, nice -15): raise only.
+  int policy = SCHED_OTHER;
+  sched_param cur{};
+  if (pthread_getschedparam(pthread_self(), &policy, &cur) == 0 && (policy == SCHED_FIFO || policy == SCHED_RR) &&
+      cur.sched_priority >= sp.sched_priority)
+    return;
   if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) == 0)
     return;
-  if (setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), -10) == 0)
+  const auto tid = static_cast<id_t>(syscall(SYS_gettid));
+  errno = 0;
+  const int nice_now = getpriority(PRIO_PROCESS, tid);
+  if ((errno == 0 && nice_now <= -10) || setpriority(PRIO_PROCESS, tid, -10) == 0)
     return;
   static std::atomic<bool> said{false};
   if (!said.exchange(true))
