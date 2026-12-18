@@ -175,6 +175,8 @@ private:
 struct SweepGrid {
   double t0_utc = 0;  // s since the Unix epoch: slot 0 starts here
   double period_s = 0;
+  // A step needs at least this much of its slot to listen (else it waits for the next slot).
+  static constexpr double kMinListen = 0.05;
   // A grid start that leaves time to hand it out: the second after next.
   static double default_t0() { return std::floor(utc_now()) + 2; }
   // Pure: the slot a step started at utc should take. Slot n is taken if enough of it is left to listen
