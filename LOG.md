@@ -453,3 +453,10 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - MEASURED: manual gain finds 1247 802.11b windows where the PHY AGC finds 1; 51-word zero-IQ runs at packet onsets
   (open). Next: 5 GHz tables read from our die through the stock firmware, then the zero runs, then a benchmark
   against the 8812BU.
+
+## 2026-12-18 — SoapySDR: the MT7922; Receiver tunes it above 6155 MHz
+- The Soapy module lists the MT7922 (`pid=0x0616`, after the USB adapters) while `/dev/mt7921_sdr` exists: 40 MS/s on two channels,
+  80 MS/s on one, 2.4 / 5 / 6 GHz, gain element "RF". `tools/soapy_check.py` (5 s, retunes, a gain change, re-open) at 5180, 6145,
+  6400 and 2437 MHz and at 80 MS/s: 0 overflows; GNU Radio 3 s+ at 40 and 80 MS/s at full rate. The 8812BU at 40 MS/s as before.
+- `Receiver::channel_for` held the MT7922 to the Realtek chips' top centre (6155 MHz at 40 MHz width): it now goes to 6440 (`mt`
+  argument, also on `centre_for` / `in_reach`). The card's driver reports 6400 MHz tuned; no known signal was received up there.

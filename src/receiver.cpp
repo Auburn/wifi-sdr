@@ -54,13 +54,13 @@ const char *rx_state_name(RxState s) {
 // the primary are used wherever the primary stays a channel; at the bottom of 2.4 GHz a wide span still
 // centres on channel 1 (primary above it), so 40/80 MHz spans reach 2392/2372 MHz there, and 2504/2524
 // MHz centred on channel 14. 5 GHz centres keep the primaries 16..233 (5080-6165 MHz).
-int Receiver::channel_for(double freq, int width) {
+int Receiver::channel_for(double freq, int width, bool mt) {
   const double mhz = freq / 1e6;
   if (mhz < 3700) {
     const int g = std::clamp(static_cast<int>(std::lround((mhz - 2407) / 5)), 1, 13);
     return std::abs(mhz - 2484) < std::abs(mhz - devourer::chan_to_freq(g)) ? 14 : g;
   }
-  const int lo = width == 80 ? 22 : width == 40 ? 18 : 16, hi = width == 80 ? 227 : width == 40 ? 231 : 233;
+  const int lo = width == 80 ? 22 : width == 40 ? 18 : 16, hi = mt ? 288 : width == 80 ? 227 : width == 40 ? 231 : 233;
   return std::clamp(static_cast<int>(std::lround((mhz - 5000) / 5)), lo, hi);
 }
 
@@ -351,7 +351,7 @@ void Receiver::set(const RxSettings &s) {
     const auto hw = [&](const RxSettings &x) {
       const int w = width_of(x, _caps.cu);
       // (a gain the running stream follows by itself is no hardware change)
-      return std::make_tuple(channel_for(x.freq, w), w, x.rate_sel, x.agc,
+      return std::make_tuple(channel_for(x.freq, w, _mt_fd >= 0), w, x.rate_sel, x.agc,
                              x.agc || live_gain(x, !_sweep.empty()) ? 0 : igi_for(x.gain_db, _caps.cu),
                              x.depth);
     };
@@ -362,7 +362,7 @@ void Receiver::set(const RxSettings &s) {
       // Only the frequency moved, against the running centre (RxSettings::max_shift_hz may have kept one
       // that is not _set's nearest): the nearest centre is still the running one, or max_shift_hz keeps
       // it, and the restart to the nearest one comes once the changes stop.
-      const bool here = channel_for(n.freq, width_of(n, _caps.cu)) == _st.channel;
+      const bool here = channel_for(n.freq, width_of(n, _caps.cu), _mt_fd >= 0) == _st.channel;
       same_hw = here || (n.max_shift_hz > 0 && std::abs(n.freq - _st.centre_hz) < n.max_shift_hz);
       // (only a frequency that moves puts the restart off: a repeated one or a live gain change does not)
       if (here)

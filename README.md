@@ -34,10 +34,10 @@ streams 2.5 MS/s (5 MS/s gapped). The Receiver measures this when it opens an ad
 gapped run; `RxCaps::min_rate_sel`, `ship_us`), or takes `Receiver::limit_continuous()`. Packing samples on
 the chip cannot close that gap: the chip's CPU and its USB DMA cannot use the same ring bank at once
 (FINDINGS "One master per ring bank").
-⁴ Through `wsdr::Receiver` only (`--pid 0x0616`; `src/receiver_mt7922.cpp`): an internal M.2 card in SDR mode
+⁴ Through `wsdr::Receiver` (`--pid 0x0616`; `src/receiver_mt7922.cpp`) and the Soapy module (`pid=0x0616`): an internal M.2 card in SDR mode
 under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and Bluetooth until switched back.
 The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
-directly over USB (`wsdr_probe`, `wsdr_tcp`, the Soapy module) do not take it.
+directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
 
 Below 20 MS/s the 8812BU tunes a 10 MHz channel (10 MS/s) or a 5 MHz one (5 and 2.5 MS/s): the channel
 width is the anti-alias filter, 4.8 dB lower floor than the 20 MHz channel folded down (FINDINGS
@@ -94,9 +94,9 @@ TX is out of scope. The chips have no arbitrary-IQ transmit path (see `notes/tx-
 
 ## Front ends
 
-- **SoapySDR module `wsdr`**: works with gqrx, SDR++ and GNU Radio, for both adapters. It uses true
+- **SoapySDR module `wsdr`**: works with gqrx, SDR++ and GNU Radio, for every receiver above. It uses true
   5 GHz frequencies and outputs CS16 or CF32 at native LA rates with no resampling. It exposes two
-  channels (paths A and B) on both adapters.
+  channels (paths A and B).
 - **`wsdr_tcp`**: an rtl_tcp server for the 8812BU on USB 2. It resamples to any client rate.
 - **In a browser** ([web/](web/README.md)): the Receiver as WebAssembly over WebUSB, with a test page that
   streams and shows a spectrum, in Chrome or Edge with nothing installed. 40 MS/s on USB 3 drops about 0.04 % of the
@@ -172,7 +172,7 @@ Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "Th
 **3. Pick a front end.**
 
 ```sh
-# gqrx / SDR++ via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU; the 8812BU is the default)
+# gqrx / SDR++ via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU, pid=0x0616 the MT7922; the 8812BU is the default)
 SOAPY_SDR_PLUGIN_PATH=$PWD/build-soapy gqrx          # device string: soapy=0,driver=wsdr
 
 # rtl_tcp: rtl_tcp sends frequency as a u32, so use an offset and set gqrx's LNB LO to 5000 MHz
