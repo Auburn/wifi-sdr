@@ -186,6 +186,9 @@ void Receiver::mt_worker() {
   // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
   // settled, until a read comes back short (the reader has caught up) and at least 2 ms have passed. Counts
   // the words, so the chains stay in step. A grid step: also until its slot starts (until, UTC; 0: none).
+  // info0: the card's loss counters when nothing that is still to be delivered was lost yet (a START zeroes them).
+  // Read before a read, not after: a loss in between would be taken for one among the samples thrown away.
+  mt7921_sdr_info info0{};
   const auto discard = [&](double until) {
     const auto end = clk::now() + std::chrono::milliseconds(2);
     for (bool caught_up = false; !caught_up || clk::now() < end || (until > 0 && utc_now() < until && _active && !_restart);) {
@@ -194,6 +197,7 @@ void Receiver::mt_worker() {
         caught_up = true;
         continue;
       }
+      ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
       const ssize_t n = ::read(_mt_fd, buf.data(), buf.size() * 4);
       if (n < 0 && errno != EINTR && errno != EAGAIN)
         break;
@@ -317,6 +321,7 @@ void Receiver::mt_worker() {
       const mt7921_sdr_start st{both ? 40u : 80u, static_cast<uint32_t>(std::lround(centre / 1e6))};
       ok = ::ioctl(_mt_fd, MT7921_SDR_CHAIN, &chain) == 0 && ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0 &&
            ::ioctl(_mt_fd, MT7921_SDR_START, &st) == 0;
+      info0 = {};
     }
     if (!ok) {
       const int e = errno;
@@ -337,8 +342,6 @@ void Receiver::mt_worker() {
       discard(slot_start);
     if (grid && (!_active || _restart))
       continue; // stopped or changed while waiting: take the slot again from the top
-    mt7921_sdr_info info0{}; // (a loss among what was thrown away is none: the card sends whole packets of word pairs)
-    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
     BankMeta meta;
     meta.gen = gen;
     meta.cfg = cfg;
