@@ -14,9 +14,10 @@
 // shift_hz, reach and offset tuning mean what they mean on an 8812BU; it must also lie in one of the card's
 // bands (2390-2500, 5150-5850, 5925-6440 MHz), else the run is an Error until the settings change.
 // Gain: fixed (manual) LNA 0..4 + LPF 0..8 from gain_db, the table below; agc hands gain to the card's AGC.
-// A change of gain, or of centre within one band, goes to the running stream (GAIN: the module restarts the
-// capture, a few ms; TUNE: no stop), and the next 2 ms are thrown away; a new rate or band stops and starts it
-// (~320 ms). Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
+// A new centre within one band goes to the running stream (TUNE, ~12 ms, no stop) and what the card sent until
+// the reader has caught up, at least 2 ms, is thrown away; any other change (gain, rate, band) stops and starts
+// it (~300 ms, most of it the module's GAIN; the same with GAIN on a running stream, which restarts the capture
+// inside the module). Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
 #include "receiver.h"
 
 #include <algorithm>
@@ -149,16 +150,27 @@ void Receiver::mt_worker() {
     }
     return lost || consecutive_faults >= 5;
   };
-  // Throw away what the card sends for ms after a change on a running stream (GAIN restarts the capture
-  // inside the module; TUNE leaves the synthesizer settling): samples from before it must not carry the
-  // new settings' meta.
-  const auto discard_for = [&](int ms) {
-    const auto end = clk::now() + std::chrono::milliseconds(ms);
-    while (clk::now() < end) {
+  // Both chains: the card's words alternate chain 0, chain 1 from a START on, and reads may end on either.
+  // odd: the next word the card sends is chain 1's (kept across a retune, cleared by a stop).
+  bool odd = false;
+  // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
+  // settled, until a read comes back short (the reader has caught up) and at least 2 ms have passed. Counts
+  // the words, so the chains stay in step.
+  const auto discard_retune = [&] {
+    const auto end = clk::now() + std::chrono::milliseconds(2);
+    for (bool caught_up = false; !caught_up || clk::now() < end;) {
       pollfd p{_mt_fd, POLLIN, 0};
-      if (::poll(&p, 1, 5) > 0 && (p.revents & POLLIN) && ::read(_mt_fd, buf.data(), buf.size() * 4) < 0 &&
-          errno != EINTR && errno != EAGAIN)
+      if (::poll(&p, 1, 5) <= 0 || !(p.revents & POLLIN)) {
+        caught_up = true;
+        continue;
+      }
+      const ssize_t n = ::read(_mt_fd, buf.data(), buf.size() * 4);
+      if (n < 0 && errno != EINTR && errno != EAGAIN)
         break;
+      if (n > 0) {
+        odd ^= (n / 4) & 1;
+        caught_up = static_cast<size_t>(n) < buf.size() * 4;
+      }
     }
   };
   const auto stop_drain = [&] {
@@ -166,10 +178,13 @@ void Receiver::mt_worker() {
     for (pollfd p{_mt_fd, POLLIN, 0}; ::poll(&p, 1, 0) > 0 && (p.revents & POLLIN);)
       if (::read(_mt_fd, buf.data(), buf.size() * 4) <= 0)
         break;
+    odd = false;
   };
-  // The running stream (running: started and not stopped since)
-  bool running = false, run_both = false, run_agc = false;
-  int run_band = -1, run_lna = -1, run_lpf = -1;
+  // The running stream (running: started and not stopped since), as last started or retuned
+  bool running = false;
+  mt7921_sdr_gain run_gain{};
+  int run_band = -1;
+  bool run_both = false;
   double run_centre = 0;
   while (_active) {
     for (;;) { // let a burst of setter calls settle
@@ -229,21 +244,16 @@ void Receiver::mt_worker() {
     }
     const MtGain g = mt_gain(cur.gain_db);
     const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
+    const bool same_gain = gs.manual == run_gain.manual && (!gs.manual || (gs.lna == run_gain.lna && gs.lpf == run_gain.lpf));
     bool ok = true;
-    if (running && run_both == both && run_band == band) {
-      // the same rate and band: change the running stream instead of a stop and start (~320 ms)
-      bool changed = false;
-      if (cur.agc != run_agc || (!cur.agc && (g.lna != run_lna || g.lpf != run_lpf))) {
-        ok = ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0;
-        changed = true;
-      }
-      if (ok && centre != run_centre) {
+    if (running && run_both == both && run_band == band && same_gain) {
+      // the same rate, band and gain: retune the running stream (if the centre moved at all)
+      if (centre != run_centre) {
         const uint64_t hz = static_cast<uint64_t>(std::llround(centre));
         ok = ::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) == 0;
-        changed = true;
+        if (ok)
+          discard_retune();
       }
-      if (ok && changed)
-        discard_for(2);
     } else {
       if (running)
         stop_drain();
@@ -266,9 +276,7 @@ void Receiver::mt_worker() {
     running = true;
     run_both = both;
     run_band = band;
-    run_agc = cur.agc;
-    run_lna = g.lna;
-    run_lpf = g.lpf;
+    run_gain = gs;
     run_centre = centre;
     mt7921_sdr_info info0{};
     ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
@@ -299,8 +307,8 @@ void Receiver::mt_worker() {
     _hw_width = width;
     uint64_t seq = 0;
     size_t fill = 0;
-    bool have_half = false; // both chains: a chain 0 word whose chain 1 word is in the next read
-    uint32_t half = 0;
+    bool skip_b = both && odd; // a chain 1 word whose chain 0 word went before this run: dropped
+    uint32_t half = 0;         // both chains: the chain 0 word of the pair being read (odd set)
     std::string why;
     bool lost = false;
     const auto t_start = clk::now();
@@ -342,12 +350,15 @@ void Receiver::mt_worker() {
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
         if (both) {
-          if (!have_half) {
-            half = w;
-            have_half = true;
+          odd = !odd;
+          if (skip_b) {
+            skip_b = false;
             continue;
           }
-          have_half = false;
+          if (odd) {
+            half = w;
+            continue;
+          }
           bank[fill++] = mt_iq12(half) | (mt_iq12(w) << 24);
         } else {
           bank[fill++] = mt_iq12(w);
