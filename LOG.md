@@ -478,3 +478,12 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - The Receiver read the card's loss counters every 100 ms, so banks after a gap went out as continuous for up to that long, and a gap
   late in a sweep step was never reported. Now before every delivery. With the sink held for 1 s: banks up to 1000 ms old before,
   3 ms now. CPU for that: no more than the run-to-run spread plus ~0.01 s a second.
+
+## 2026-12-18 — MT7922: the sample gaps came from the host; follow-ups to the grid sweeps
+- The entry above called the cause open: the module's receive threads ran at normal priority and came late on a busy host. With 8
+  compilers running, 12 of 12 ten-second streams had a pause on the card; at real-time priority (mt-wifi-sdr 9084a3b) 0 of 11, also 0
+  of 22 idle or with SSD reads. Receiver under that load, 15 s each at 40 and 80 MS/s and on a 150 ms grid: 0 restarts.
+- A frequency change that needs no restart now reaches `BankMeta::shift_hz` on the MT7922, and `max_shift_hz` moves to the nearest
+  centre once the changes stop, as on the Realtek chips. Before, such a change did nothing until the next restart.
+- The status is Starting while a run is tuned or waits for its slot; a loss among samples that are thrown away no longer restarts
+  the stream; `wsdr_rxtest` goes on past a sweep step out of reach.

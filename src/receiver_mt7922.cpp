@@ -265,7 +265,9 @@ void Receiver::mt_worker() {
       }
       gen = ++_gen;
       note_gen(gen);
+      _recentre_at = {}; // (this run starts at the nearest centre)
       cfg = _cfg;
+      _st.state = RxState::Starting;
       _st.step = step;
       _st.pass = pass;
     }
@@ -290,8 +292,9 @@ void Receiver::mt_worker() {
       const auto over = [&] {
         return step >= 0 && (grid ? utc_now() >= slot_end : clk::now() - t0 >= std::chrono::duration<double>(dwell_s + gap_s));
       };
-      while (_active && !_restart && !over())
+      do {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      } while (_active && !_restart && !over());
       if (_active && !_restart && !grid)
         next_step(sweep_id);
       continue;
@@ -330,12 +333,12 @@ void Receiver::mt_worker() {
     run_band = band;
     run_gain = gs;
     run_centre = centre;
-    mt7921_sdr_info info0{};
-    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
     if (retuned || grid)
       discard(slot_start);
     if (grid && (!_active || _restart))
       continue; // stopped or changed while waiting: take the slot again from the top
+    mt7921_sdr_info info0{}; // (a loss among what was thrown away is none: the card sends whole packets of word pairs)
+    ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
     BankMeta meta;
     meta.gen = gen;
     meta.cfg = cfg;
@@ -443,10 +446,20 @@ void Receiver::mt_worker() {
             continue;
           meta.seq = seq++;
           run_banks++;
+          {
+            std::lock_guard<std::mutex> l(_m);
+            _st.banks++;
+            // As in Receiver::worker: the shift follows a frequency change that needs no restart, and once such
+            // changes stop, the run moves to the nearest centre.
+            meta.shift_hz = (step < 0 && _cfg == cfg ? _set.freq : cur.freq) - centre;
+            if (_recentre_at != clk::time_point{} && clk::now() >= _recentre_at) {
+              _recentre_at = {};
+              _cfg++;
+              _restart = true;
+            }
+          }
           _sink(reinterpret_cast<const uint8_t *>(bank.data()), kBank * 8, meta);
           step_done = grid && meta.t_utc + bank_s >= slot_end;
-          std::lock_guard<std::mutex> l(_m);
-          _st.banks++;
         }
       }
     }

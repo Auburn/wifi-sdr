@@ -36,7 +36,7 @@ the chip cannot close that gap: the chip's CPU and its USB DMA cannot use the sa
 (FINDINGS "One master per ring bank").
 ⁴ Through `wsdr::Receiver` (`--pid 0x0616`; `src/receiver_mt7922.cpp`) and the Soapy module (`pid=0x0616`): an internal M.2 card in SDR mode
 under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and Bluetooth until switched back.
-The card pauses for about 1 ms by itself every minute or few and loses samples; the Receiver then restarts the stream.
+Use mt-wifi-sdr 9084a3b or later: with older ones a busy host makes the card lose samples, and the Receiver restarts the stream.
 The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
 directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
 

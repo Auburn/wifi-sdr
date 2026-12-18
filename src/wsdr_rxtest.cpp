@@ -319,7 +319,7 @@ int main(int argc, char **argv) {
                     st.channel, st.error.c_str());
         std::fflush(stdout);
       }
-      if (st.state == RxState::Lost || st.state == RxState::Error)
+      if (!st.running && (st.state == RxState::Lost || st.state == RxState::Error)) // (running: a sweep step out of reach)
         break;
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -336,7 +336,7 @@ int main(int argc, char **argv) {
       std::printf("{\"ev\":\"gain\",\"t\":%.3f,\"gain\":%.1f,\"quiet_rms\":%.1f,\"restarts\":%llu,\"gen\":%u}\n",
                   std::chrono::duration<double>(clk::now() - t0).count(), s.gain_db,
                   std::sqrt(quiet.exchange(UINT64_MAX) / 1024.0), static_cast<unsigned long long>(st.restarts), st.gen);
-      if (st.state == RxState::Lost || st.state == RxState::Error)
+      if (!st.running && (st.state == RxState::Lost || st.state == RxState::Error)) // (running: a sweep step out of reach)
         break;
       s.gain_db = k % 2 ? base_db : hop_db;
       rx.set(s);
