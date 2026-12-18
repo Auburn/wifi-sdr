@@ -22,6 +22,10 @@ constexpr uint16_t kPid8812cu = 0xc812;
 constexpr uint16_t kPid8812eu = 0xa81a; // RTL8812EU (RTL8822E): runs the 8822C code unchanged (notes/cu-custom-code.md)
 // The Jaguar3 adapters (8822C, 8822E): the 8822C LA dialect, loader, streamer and gain map throughout.
 inline bool jaguar3_pid(uint16_t pid) { return pid == kPid8812cu || pid == kPid8812eu; }
+// MediaTek MT7922 (PCI 14c3:0616) in SDR mode under the mt-wifi-sdr kernel module: not USB. Receiver::open opens
+// its /dev/mt7921_sdr instead (receiver_mt7922.cpp); this id stands for it where the API takes a pid.
+constexpr uint16_t kPidMt7922 = 0x0616;
+constexpr const char *kMt7922Dev = "/dev/mt7921_sdr";
 
 // OEM-branded dongles: a supported Realtek chip under the brand's own USB id. Everything past the USB
 // descriptor (the --pid dispatch, Soapy's "pid", the studio) sees the Realtek pid they stand for.

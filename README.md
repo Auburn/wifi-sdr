@@ -21,6 +21,7 @@ The evidence is under [`evidence/`](evidence/), and the details are in [FINDINGS
 | RTL8812BU `0bda:b812` | RTL8822B (Jaguar2) | USB 3 | 2.5 – 40 MS/s | 80 MS/s | A + B |
 | RTL8812CU `0bda:c812` | RTL8822C (Jaguar3) | USB 2 only¹ | 2.5, 5 MS/s | up to 40 MS/s | A + B, coherent |
 | RTL8812EU `0bda:a81a` | RTL8822E (Jaguar3) | USB 2 | 2.5, 5 MS/s | up to 40 MS/s | A + B |
+| MT7922 `14c3:0616`⁴ | MT7922 | PCIe | 40 MS/s (A + B), 80 MS/s (A) | – | A + B |
 
 ¹ The efuse on this 8812CU board disables USB 3.
 The 8812EU runs the 8822C code unchanged (same firmware entry stub, LA ring, C2H map and streamer; 20 s
@@ -33,6 +34,10 @@ streams 2.5 MS/s (5 MS/s gapped). The Receiver measures this when it opens an ad
 gapped run; `RxCaps::min_rate_sel`, `ship_us`), or takes `Receiver::limit_continuous()`. Packing samples on
 the chip cannot close that gap: the chip's CPU and its USB DMA cannot use the same ring bank at once
 (FINDINGS "One master per ring bank").
+⁴ Through `wsdr::Receiver` only (`--pid 0x0616`; `src/receiver_mt7922.cpp`): an internal M.2 card in SDR mode
+under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and Bluetooth until switched back.
+The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
+directly over USB (`wsdr_probe`, `wsdr_tcp`, the Soapy module) do not take it.
 
 Below 20 MS/s the 8812BU tunes a 10 MHz channel (10 MS/s) or a 5 MHz one (5 and 2.5 MS/s): the channel
 width is the anti-alias filter, 4.8 dB lower floor than the 20 MHz channel folded down (FINDINGS
