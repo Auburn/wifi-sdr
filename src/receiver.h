@@ -250,6 +250,7 @@ public:
   // if RxCaps::tx: its module holds it to kTxHz, the lowest power and kTxMaxS, for tests the owner has approved. Not while
   // streaming (stop() first). Runs on the caller's thread, so a signal there ends it early. Throws std::invalid_argument for
   // a rate or length out of range, std::runtime_error when the burst could not be sent.
+  // The first ~0.1 s received right after a burst is not clean (wrong level, short zero runs).
   TxResult send(const int16_t *iq, size_t n, double rate);
   static constexpr double kTxHz = 5805e6, kTxMaxS = 8, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;
 
