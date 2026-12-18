@@ -487,3 +487,9 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
   centre once the changes stop, as on the Realtek chips. Before, such a change did nothing until the next restart.
 - The status is Starting while a run is tuned or waits for its slot; a loss among samples that are thrown away no longer restarts
   the stream; `wsdr_rxtest` goes on past a sweep step out of reach.
+
+## 2026-12-18 — MT7922 in gqrx and SDR++ through SoapySDR
+- gqrx 2.17.7 (gr-osmosdr) at 40 and 80 MS/s: tuned to lines measured straight through SoapySDR, it reads 2424.10 MHz 11 dB over
+  its surroundings (13 dB direct) and 5328.22 MHz 3 dB (3 dB). 2.4, 5 and 6 GHz tune; no loss in 13 streams; 1.3 and 1.9 CPU cores.
+- SDR++ (source of 2026-12-15) with OPT_BUILD_SOAPY_SOURCE=ON at 40 MS/s: the same 2.4 GHz lines and the card's own 6400.000 MHz
+  line where they belong; 20 starts and stops without a loss. The official nightly for Ubuntu 26.04 has no SoapySDR module.

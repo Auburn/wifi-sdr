@@ -175,8 +175,13 @@ Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "Th
 **3. Pick a front end.**
 
 ```sh
-# gqrx / SDR++ via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU, pid=0x0616 the MT7922; the 8812BU is the default)
+# gqrx via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU, pid=0x0616 the MT7922; the 8812BU is the default)
 SOAPY_SDR_PLUGIN_PATH=$PWD/build-soapy gqrx          # device string: soapy=0,driver=wsdr
+# MT7922 in gqrx: soapy=0,driver=wsdr,pid=0x0616 at 40 or 80 MS/s
+
+# SDR++ via SoapySDR: the official builds leave its SoapySDR module out (upstream calls it deprecated), so build SDR++
+# yourself with -DOPT_BUILD_SOAPY_SOURCE=ON, then pick Source "SoapySDR" and the device by name
+SOAPY_SDR_PLUGIN_PATH=$PWD/build-soapy sdrpp
 
 # rtl_tcp: rtl_tcp sends frequency as a u32, so use an offset and set gqrx's LNB LO to 5000 MHz
 sudo build/wsdr_tcp --pid 0xb812 --freq-offset 5e9   # gqrx device: rtl_tcp=127.0.0.1:1234, tune 5180 MHz
