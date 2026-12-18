@@ -503,3 +503,8 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - SoapySDR transmit: a burst that is cut short now reads as an error in `readStreamStatus`, and one over the limit is refused up to its end;
   before, the pieces written after the refusal went out as a burst of their own.
 - The first ~0.1 s of receiving right after a burst is not clean (wrong level, short zero runs): the card's own receiver wakes up.
+
+## 2026-12-19 — MT7922: gain steps, receiving after a burst
+- Two gain settings shared 7.6 dB, so a change from about 7 to 8 dB still did nothing. The next LNA step now begins half an LPF step below it, and no
+  two settings give the same value. Found in wsdr-studio's review.
+- The module now starts a stream 0.3 s after a burst at the earliest, because the samples are disturbed before that.

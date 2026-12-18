@@ -61,11 +61,12 @@ struct MtGain {
   int lna, lpf;
   double db;
 };
-// The most LNA that fits (it gives the best C/N0 per dB, measured), then LPF to the nearest step.
+// The most LNA that fits (it gives the best C/N0 per dB, measured), then LPF to the nearest step. From half an LPF step
+// below it, so that no two settings give the same dB (LNA 1 is 4 LPF steps): Receiver::set() compares that.
 MtGain mt_gain(double db) {
   db = std::clamp(db, 0.0, kMtGainMax);
   int lna = 0;
-  while (lna < 4 && kLnaDb[lna + 1] <= db + 0.5)
+  while (lna < 4 && kLnaDb[lna + 1] <= db + kLpfStepDb / 2)
     lna++;
   const int lpf = std::clamp(static_cast<int>(std::lround((db - kLnaDb[lna]) / kLpfStepDb)), 0, kLpfMax);
   return {lna, lpf, kLnaDb[lna] + lpf * kLpfStepDb};
