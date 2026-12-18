@@ -68,8 +68,19 @@ The continuation below went on in a private fork (snokvist/mt-wifi-sdr; FINDINGS
   97-99 % L-STF detection, against 30.6 dB and 99 % on the 8812BU (chain 0 is ~12 dB worse there). At
   2422 MHz chain 0 is ahead (19.4 against 14.3 dB).
 - 60 s zero-fault runs at 40 and 80 MS/s on one chain.
+- **Gain is calibrated:** with a radiated CW as a fixed level, LNA 0-4 give 0 / 7.6 / 13.4 / 20.2 / 26.1 dB
+  and LPF 0-8 1.9 dB a step (LPF 9 is 2.5 dB *below* LPF 0); the noise stops improving at LNA 3-4.
+- **wsdr-studio runs on it** (#64 here, wsdr-studio #82 and #83): `Receiver::open(0x0616)` reads the module's
+  `/dev/mt7921_sdr` and hands out banks in the 8812BU's layout (chain 0 as path A, chain 1 as path B), so
+  every view, finder and the recorder take it unchanged: 40 MS/s both chains or 80 MS/s chain 0, gain in
+  dB from the calibration, retunes within a band on the running stream. Studio lists the card while it is
+  in SDR mode; it never switches the card itself.
 
 ## Gaps against wifi-sdr
+
+The table is as of 2026-12-17; the update above closes the bands, paths, capture artefacts, long-run and
+studio rows. Still open: rates below 40 MS/s (no decimation yet), and a gain change costs ~0.3 s (the
+module's GAIN call).
 
 | | wifi-sdr (8812BU) | MT7922 today | Closable? |
 |:--|:--|:--|:--|
