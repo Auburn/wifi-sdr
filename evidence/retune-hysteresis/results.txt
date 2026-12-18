@@ -1,0 +1,26 @@
+Retune hysteresis (RxSettings::max_shift_hz), 2026-12-18. One 8812BU at USB 3 (bus 8), 40 MS/s, centre 38
+(5190 MHz) at the start, Receiver::set() every 16 ms with freq = F0 + AMP * sin(2 pi t / 4 s) for 20 s, then a
+1.5 s hold at F0 + 3 MHz. drag.cpp (built against libwsdrcore: -DHYST sets max_shift_hz). "main": a79f701;
+"hyst 0": this branch with max_shift_hz 0; "hyst 5": max_shift_hz 5e6 (the Soapy module's fs/8 at 40 MS/s).
+covered = banks x 204.8 us / wall time; holes = gaps between consecutive banks' capture stamps over 50 us.
+
+Wide drag, AMP 6 MHz around 5190 (crosses the 5 MHz raster each way):
+main max=0 rep1: {"covered":0.924,"runs":21,"holes":20,"hole_s":1.519,"longest_ms":78.1,"max_shift_mhz":2.49,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+hyst max=0 rep1: {"covered":0.924,"runs":21,"holes":20,"hole_s":1.525,"longest_ms":81.5,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+hyst max=5 rep1: {"covered":0.929,"runs":20,"holes":19,"hole_s":1.420,"longest_ms":78.4,"max_shift_mhz":5.00,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+main max=0 rep2: {"covered":0.925,"runs":21,"holes":20,"hole_s":1.504,"longest_ms":81.2,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+hyst max=0 rep2: {"covered":0.923,"runs":21,"holes":20,"hole_s":1.535,"longest_ms":84.8,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+hyst max=5 rep2: {"covered":0.929,"runs":20,"holes":19,"hole_s":1.418,"longest_ms":77.4,"max_shift_mhz":5.00,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+
+Small wiggle, AMP 2 MHz around 5192.5 (a raster boundary):
+main max=0 rep1: {"covered":0.966,"runs":10,"holes":9,"hole_s":0.688,"longest_ms":79.3,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+hyst max=0 rep1: {"covered":0.966,"runs":10,"holes":9,"hole_s":0.680,"longest_ms":77.7,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+hyst max=5 rep1: {"covered":1.000,"runs":1,"holes":0,"hole_s":0.000,"longest_ms":0.0,"max_shift_mhz":4.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+main max=0 rep2: {"covered":0.966,"runs":10,"holes":9,"hole_s":0.683,"longest_ms":79.5,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+hyst max=0 rep2: {"covered":0.966,"runs":10,"holes":9,"hole_s":0.687,"longest_ms":81.7,"max_shift_mhz":2.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+hyst max=5 rep2: {"covered":1.000,"runs":1,"holes":0,"hole_s":0.000,"longest_ms":0.0,"max_shift_mhz":4.50,"hold_centre":5195.0,"hold_shift_mhz":0.50}
+
+Recentre: AMP 0.1 MHz at 5190 for 3 s (stays on 38), then the hold at 5193 (nearest 39, but < 5 MHz from 38):
+main max=0: {"covered":1.000,"runs":1,"holes":0,"max_shift_mhz":0.10,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+hyst max=5: {"covered":1.000,"runs":1,"holes":0,"max_shift_mhz":0.10,"hold_centre":5195.0,"hold_shift_mhz":-2.00}
+(hyst kept 38 for the first 300 ms of the hold, then restarted once on 39.)

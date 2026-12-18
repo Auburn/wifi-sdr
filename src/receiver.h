@@ -55,6 +55,11 @@ struct RxSettings {
   bool agc = false;     // true: chip AGC; false: fixed gain (OFDM CCA off, IGI pinned)
   double gain_db = 30;
   bool allow_gapped = false; // rate_sel below min_rate_sel streams gapped (see BankMeta::gapped)
+  double max_shift_hz = 0; // > 0: a frequency change keeps the running hardware centre (no restart) while the
+                        // frequency stays closer than this to it, and the next restart goes to the nearest centre
+                        // once no change has come for kRecentreMs. For a client that drags the frequency
+                        // (SoapySDR): each step across the 5 MHz raster otherwise ends the run. 0: always the
+                        // nearest centre (shift at most 2.5 MHz). The band edge on the shifted side is aliased.
   int depth = 0;        // bulk-IN transfers kept queued (~16 kB each); 0: 256 at >= 20 MS/s and on the 8812CU,
                         // else 64; at most 1024. More rides out longer stalls of the stream thread on a busy
                         // host (a Quest 3S with every core loaded: 768, 31 ms at 40 MS/s, 12 MB). All adapters
@@ -281,7 +286,8 @@ public:
     s.gain_db = std::clamp(s.gain_db, 0.0, _caps.gain_max);
     return s;
   }
-  // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz.
+  // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz (except while
+  // RxSettings::max_shift_hz keeps another centre: BankMeta::centre_hz is the run's own).
   static double centre_for(const RxSettings &s, bool cu) { return centre_of(channel_for(s.freq, width_of(s, cu))); }
   // freq lies inside the captured band, centre_for +- fs/2 (outside: another frequency's signal, shifted).
   static bool in_reach(const RxSettings &s, bool cu) {
@@ -333,6 +339,8 @@ private:
   RxSettings _set;
   uint32_t _gen = 0, _cfg = 0;
   std::chrono::steady_clock::time_point _last_change{};
+  std::chrono::steady_clock::time_point _recentre_at{}; // under _m: RxSettings::max_shift_hz kept the centre;
+                                                        // restart to the nearest one then ({}: none due)
   RxStatus _st;
   int _hw_channel = 0, _hw_width = 20;
   double _limit_fs = 0;

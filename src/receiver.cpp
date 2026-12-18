@@ -24,6 +24,9 @@
 namespace wsdr {
 
 using clk = std::chrono::steady_clock;
+// RxSettings::max_shift_hz: the quiet time after a kept centre's last frequency change before the restart to
+// the nearest centre (a drag has stopped; one restart then, instead of one per 5 MHz step while it moved).
+static constexpr int kRecentreMs = 300;
 
 // How long the onboard program lets a C2H request stay pending before it frees the RX-DMA stall with an RX DMA
 // pulse (StreamCfg::rxdma_pulse_us): the engine takes a 16 KiB packet in 38..49 us at USB 3.
@@ -343,7 +346,21 @@ void Receiver::set(const RxSettings &s) {
                              x.agc || live_gain(x, !_sweep.empty()) ? 0 : igi_for(x.gain_db, _caps.cu),
                              x.depth);
     };
-    const bool same_hw = hw(n) == hw(_set);
+    bool same_hw = hw(n) == hw(_set);
+    RxSettings k = n;
+    k.freq = _set.freq;
+    if (_sweep.empty() && _st.state == RxState::Streaming && _cfg == _st.cfg && hw(k) == hw(_set)) {
+      // Only the frequency moved, against the running centre (RxSettings::max_shift_hz may have kept one
+      // that is not _set's nearest): the nearest centre is still the running one, or max_shift_hz keeps
+      // it, and the restart to the nearest one comes once the changes stop.
+      const bool here = channel_for(n.freq, width_of(n, _caps.cu)) == _st.channel;
+      same_hw = here || (n.max_shift_hz > 0 && std::abs(n.freq - _st.centre_hz) < n.max_shift_hz);
+      // (only a frequency that moves puts the restart off: a repeated one or a live gain change does not)
+      if (here)
+        _recentre_at = {};
+      else if (same_hw && n.freq != _set.freq)
+        _recentre_at = clk::now() + std::chrono::milliseconds(kRecentreMs);
+    }
     _set = n;
     _live_igi = igi_for(n.gain_db, _caps.cu);
     if (same_hw)
@@ -520,6 +537,7 @@ void Receiver::worker() {
       }
       gen = ++_gen;
       note_gen(gen);
+      _recentre_at = {}; // (this run starts at the nearest centre)
       cfg = _cfg;
       _st.state = RxState::Starting;
       _st.step = step;
@@ -658,6 +676,11 @@ void Receiver::worker() {
         // A frequency change inside the same step needs no restart (set() leaves _cfg alone), so the
         // shift follows _set; after a hardware change (_cfg moved on) this run keeps its own frequency.
         meta.shift_hz = (step < 0 && _cfg == cfg ? _set.freq : cur.freq) - centre;
+        if (_recentre_at != clk::time_point{} && clk::now() >= _recentre_at) { // (max_shift_hz kept the centre)
+          _recentre_at = {};
+          _cfg++;
+          _restart = true; // this bank still goes out; the next run starts at the nearest centre
+        }
       }
       _sink(bank, Stream8822b::kBankBytes, meta);
       if (step >= 0) {
