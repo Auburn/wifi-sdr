@@ -291,10 +291,13 @@ public:
   }
   // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz (except while
   // RxSettings::max_shift_hz keeps another centre: BankMeta::centre_hz is the run's own).
-  static double centre_for(const RxSettings &s, bool cu) { return centre_of(channel_for(s.freq, width_of(s, cu))); }
+  // mt: the MT7922 (RxCaps::pid kPidMt7922), which tunes to 6440 MHz; the Realtek chips stop at 6165.
+  static double centre_for(const RxSettings &s, bool cu, bool mt = false) {
+    return centre_of(channel_for(s.freq, width_of(s, cu), mt));
+  }
   // freq lies inside the captured band, centre_for +- fs/2 (outside: another frequency's signal, shifted).
-  static bool in_reach(const RxSettings &s, bool cu) {
-    return std::abs(s.freq - centre_for(s, cu)) <= rate_of(s.rate_sel) / 2 + 1;
+  static bool in_reach(const RxSettings &s, bool cu, bool mt = false) {
+    return std::abs(s.freq - centre_for(s, cu, mt)) <= rate_of(s.rate_sel) / 2 + 1;
   }
   // The band is the whole channel width (8812BU: the vendor BW40/80 RX DFIR) only where the rate carries
   // it; a 40 MHz channel at 20 MS/s gets the BW20 DFIR (+-10 MHz, dfir_for) at fixed gain so nothing aliases
@@ -314,7 +317,7 @@ public:
   struct Primary {
     int channel, offset;
   };
-  static int channel_for(double freq, int width);
+  static int channel_for(double freq, int width, bool mt = false);
   static Primary primary_for(int centre, int width);
   static int centre_of_primary(int channel, int width, int offset); // primary_for's inverse
   static double centre_of(int centre); // Hz

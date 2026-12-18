@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// SoapySDR driver "wsdr": the RTL8812BU (RTL8822B) and RTL8812CU (RTL8822C) LA streams as SDR receivers.
+// SoapySDR driver "wsdr": the RTL8812BU (RTL8822B), RTL8812CU (RTL8822C) and RTL8812EU (RTL8822E) LA streams, and
+// the MediaTek MT7922 in SDR mode, as SDR receivers.
 //
 // Build and use (no system install needed):
 //   cmake -S . -B build-soapy -DWSDR_SOAPY=ON && cmake --build build-soapy -j --target wsdrSupport
 //   export SOAPY_SDR_PLUGIN_PATH=$PWD/build-soapy
 //   SoapySDRUtil --find=driver=wsdr
 //   gqrx: device string  soapy=0,driver=wsdr      SDR++: SoapySDR source, device "wsdr"
-//   adapter: pid=0xb812 (8812BU, the default when several are plugged in), pid=0xc812 (8812CU) or pid=0xa81a (8812EU);
+//   adapter: pid=0xb812 (8812BU, the default when several are plugged in), pid=0xc812 (8812CU), pid=0xa81a (8812EU)
+//            or pid=0x0616 (MT7922: listed while mt-wifi-sdr's module has it in SDR mode, /dev/mt7921_sdr);
 //            bus=N [port=P] picks one of several (as SoapySDRUtil --find lists them)
 // The client opens the adapter itself, so it needs USB access: install tools/70-wsdr.rules (udev) or
 // run the client as root. Keep the rtw88 guard ON so the kernel driver does not claim the adapter.
@@ -25,6 +27,8 @@
 //                8812BU below 20 MS/s tunes a 10 / 5 MHz channel (RxSettings::narrow): bandwidth
 //                min(rate, 8.8 / 4.8 MHz), the flat part of those filters (notes/usb2-bandwidth-ideas.md)
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
+//   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
+//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
 //                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s; its lower rates
@@ -45,6 +49,7 @@
 #include <SoapySDR/Logger.hpp>
 #include <SoapySDR/Registry.hpp>
 #include <libusb.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -220,17 +225,19 @@ public:
     }
     _rx.open(pid, initial, bus, args.count("port") ? args.at("port") : std::string()); // throws; SoapySDR reports it
     _caps = _rx.caps();
-    SoapySDR::logf(SOAPY_SDR_INFO, "wsdr: %s on USB %d, sample rates up to %.1f MS/s", _caps.chip.c_str(),
-                   _caps.superspeed ? 3 : 2, Receiver::rate_of(_caps.min_rate_sel) / 1e6);
+    SoapySDR::logf(SOAPY_SDR_INFO, "wsdr: %s on %s, sample rates up to %.1f MS/s", _caps.chip.c_str(), link(),
+                   Receiver::rate_of(_caps.min_rate_sel) / 1e6);
   }
 
   ~SoapyWsdr() override { stop_worker(); }
 
   // ---- identification ----
   std::string getDriverKey() const override { return "wsdr"; }
-  std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E
+  std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E / MT7922
   SoapySDR::Kwargs getHardwareInfo() const override {
-    return {{"chip", _caps.chip}, {"usb", _caps.superspeed ? "3" : "2"},
+    if (mt())
+      return {{"chip", _caps.chip}, {"link", link()}, {"path", "chain 0 (ch 0), chain 1 (ch 1; 40 MS/s only)"}};
+    return {{"chip", _caps.chip}, {"link", link()},
             {"path", std::string("A (ch 0), B (ch 1); B leads A by ") + (_caps.cu ? "~370-400 ns" : "~146 ns")},
             {"source", "LA ring, C2H bank streamer"}};
   }
@@ -388,7 +395,7 @@ public:
 
   // ---- gain ----
   std::vector<std::string> listGains(const int dir, const size_t) const override {
-    return dir == SOAPY_SDR_RX ? std::vector<std::string>{"IGI"} : std::vector<std::string>{};
+    return dir == SOAPY_SDR_RX ? std::vector<std::string>{mt() ? "RF" : "IGI"} : std::vector<std::string>{};
   }
   bool hasGainMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX; }
   void setGainMode(const int, const size_t, const bool automatic) override {
@@ -424,6 +431,8 @@ public:
     return getFrequency(dir, ch);
   }
   SoapySDR::RangeList getFrequencyRange(const int, const size_t) const override {
+    if (mt())
+      return {SoapySDR::Range(2.390e9, 2.500e9), SoapySDR::Range(5.150e9, 5.850e9), SoapySDR::Range(5.925e9, 6.440e9)};
     if (_caps.pid == kPid8812eu) // no 2.4 GHz front end on the 8812EU board (it tunes there, but streams the ADC floor)
       return {SoapySDR::Range(5.080e9, 6.165e9)};
     return {SoapySDR::Range(2.400e9, 2.500e9), SoapySDR::Range(5.080e9, 6.165e9)};
@@ -434,8 +443,8 @@ public:
 
   // ---- sample rate / bandwidth ----
   void setSampleRate(const int, const size_t, const double rate) override {
-    int rs = 5;
-    for (int r = 5; r >= _caps.min_rate_sel; r--)
+    int rs = _caps.max_rate_sel;
+    for (int r = rs; r >= _caps.min_rate_sel; r--)
       if (std::abs(rate - Receiver::rate_of(r)) < std::abs(rate - Receiver::rate_of(rs)))
         rs = r;
     if (std::abs(rate - Receiver::rate_of(rs)) > 1)
@@ -445,17 +454,19 @@ public:
   double getSampleRate(const int, const size_t) const override { return Receiver::rate_of(_rx.settings().rate_sel); }
   std::vector<double> listSampleRates(const int, const size_t) const override {
     std::vector<double> v;
-    for (int r = 5; r >= _caps.min_rate_sel; r--)
+    for (int r = _caps.max_rate_sel; r >= _caps.min_rate_sel; r--)
       v.push_back(Receiver::rate_of(r));
     return v;
   }
   SoapySDR::RangeList getSampleRateRange(const int, const size_t) const override {
     SoapySDR::RangeList v;
-    for (int r = 5; r >= _caps.min_rate_sel; r--)
+    for (int r = _caps.max_rate_sel; r >= _caps.min_rate_sel; r--)
       v.emplace_back(Receiver::rate_of(r), Receiver::rate_of(r));
     return v;
   }
   void setBandwidth(const int, const size_t, const double bw) override {
+    if (mt()) // one width per rate
+      return;
     // > 25 MHz: the 40 MHz channel at 40 MS/s; > 10 MHz below 20 MS/s: the 20 MHz channel, folded down
     update([&](RxSettings &s) {
       s.wide = bw <= 0 || bw > 25e6;
@@ -475,7 +486,7 @@ public:
   }
   std::vector<double> listBandwidths(const int dir, const size_t ch) const override {
     const RxSettings s = _rx.settings();
-    if (s.rate_sel == 1)
+    if (s.rate_sel == 1 && !mt())
       return {kAnalogBw, 40e6};
     if (s.rate_sel > 2 && !_caps.cu) { // the narrow width's band, or the 20 MHz channel's
       RxSettings n = s, w = s;
@@ -488,6 +499,8 @@ public:
   }
 
 private:
+  bool mt() const { return _caps.pid == kPidMt7922; }
+  const char *link() const { return mt() ? "PCIe" : _caps.superspeed ? "USB 3" : "USB 2"; }
   size_t nch() const { return static_cast<size_t>(_caps.paths); } // A and B (8812BU: LA dma_type 4)
 
   // The Receiver applies a change between stream runs, or while streaming when the hardware stays as
@@ -504,11 +517,11 @@ private:
     s.max_shift_hz = Receiver::rate_of(s.rate_sel) / 8;
     _rx.set(s);
     const RxSettings n = _rx.settings(); // (as the hardware takes it)
-    const double fs = Receiver::rate_of(n.rate_sel), shift = n.freq - Receiver::centre_for(n, _caps.cu);
+    const double fs = Receiver::rate_of(n.rate_sel), shift = n.freq - Receiver::centre_for(n, _caps.cu, mt());
     if (std::abs(shift) > 0.05 * fs && (n.freq != _warned.freq || n.rate_sel != _warned.rate_sel || n.wide != _warned.wide))
       SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.3f MHz is %.0f kHz from the nearest centre; the band edge on that "
                      "side is aliased%s", n.freq / 1e6, shift / 1e3,
-                     Receiver::in_reach(n, _caps.cu) ? "" : " (outside the capture)");
+                     Receiver::in_reach(n, _caps.cu, mt()) ? "" : " (outside the capture)");
     _warned = n;
   }
 
@@ -533,8 +546,8 @@ private:
   bool _gap_told = false;        // readStream: the overflow for the bank at the front (BankMeta::gap) was reported
 };
 
-// Enumerate without opening: only USB descriptors, bus and port numbers.
-SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
+// Enumerate without opening: only USB descriptors, bus and port numbers (and the MT7922's device node).
+SoapySDR::KwargsList find_usb(const SoapySDR::Kwargs &args) {
   SoapySDR::KwargsList out;
   libusb_context *ctx = nullptr;
   if (libusb_init(&ctx) != 0)
@@ -580,6 +593,14 @@ SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
   // 8812BU first (the default adapter), then 8812CU, then 8812EU: by rank, not by the pid string
   const auto rank = [](const SoapySDR::Kwargs &k) { return k.at("pid") == "0xb812" ? 0 : k.at("pid") == "0xc812" ? 1 : 2; };
   std::stable_sort(out.begin(), out.end(), [&](const auto &a, const auto &b) { return rank(a) < rank(b); });
+  return out;
+}
+SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
+  SoapySDR::KwargsList out = find_usb(args);
+  // last: with an adapter plugged in, the MT7922 is used only when asked for
+  if (!args.count("bus") && !args.count("port") &&
+      (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == kPidMt7922) && ::access(kMt7922Dev, F_OK) == 0)
+    out.push_back({{"driver", "wsdr"}, {"label", "MT7922 :: PCIe, SDR mode"}, {"pid", "0x0616"}});
   return out;
 }
 

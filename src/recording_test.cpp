@@ -258,6 +258,9 @@ void test_centre() {
       ok = ok && Receiver::centre_of_primary(p.channel, width, p.offset) == centre;
     }
   check("centre_of_primary inverts primary_for", ok);
+  check("channel_for: the MT7922 reaches 6440 MHz, the Realtek chips stop at 6155 / 6165",
+        Receiver::centre_of(Receiver::channel_for(6435e6, 40, true)) == 6435e6 && Receiver::channel_for(6500e6, 80, true) == 288 &&
+            Receiver::centre_of(Receiver::channel_for(6435e6, 40)) == 6155e6 && Receiver::channel_for(5180e6, 40, true) == Receiver::channel_for(5180e6, 40));
 }
 
 void test_grid() {

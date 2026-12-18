@@ -223,7 +223,7 @@ void Receiver::mt_worker() {
       _st.pass = pass;
     }
     const int width = width_of(cur, false);
-    const int ch = channel_for(cur.freq, width);
+    const int ch = channel_for(cur.freq, width, true);
     const double centre = centre_of(ch);
     const bool both = cur.rate_sel >= 1;
     const double fs = both ? 40e6 : 80e6;

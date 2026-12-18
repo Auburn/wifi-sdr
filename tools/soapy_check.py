@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Headless check of the SoapySDR "wsdr" module on hardware.
 
-Opens driver=wsdr, prints the advertised capabilities, streams CS16 at 5180 MHz while it exercises a
-retune (5200 MHz and back) and a gain change, then closes and re-opens to test teardown. Writes the
+Opens driver=wsdr, prints the advertised capabilities, streams CS16 at --freq while it exercises a
+retune (20 MHz up and back) and a gain change, then closes and re-opens to test teardown. Writes the
 uninterrupted first segment as PREFIX.cs16 + PREFIX.json for tools/stream_check.py.
 Usage: SOAPY_SDR_PLUGIN_PATH=build-soapy tools/soapy_check.py [--seconds 20] [--rate 2.5e6] [--out PREFIX]
        [--args driver=wsdr,pid=0xc812] [--channels 0,1]   (two channels: ch 1 goes to PREFIX-b.cs16)
+       [--freq 5180e6]   (the retune goes 20 MHz up and back)
 """
 import argparse
 import json
@@ -22,6 +23,7 @@ ap.add_argument("--rate", type=float, default=2.5e6)
 ap.add_argument("--out")
 ap.add_argument("--args", default="driver=wsdr")
 ap.add_argument("--channels", default="0")
+ap.add_argument("--freq", type=float, default=5180e6)
 a = ap.parse_args()
 CH = [int(c) for c in a.channels.split(",")]
 
@@ -76,7 +78,7 @@ res["info"] = {
 }
 print(json.dumps(res["info"]))
 dev.setSampleRate(SOAPY_SDR_RX, 0, a.rate)
-dev.setFrequency(SOAPY_SDR_RX, 0, 5180e6)
+dev.setFrequency(SOAPY_SDR_RX, 0, a.freq)
 dev.setGainMode(SOAPY_SDR_RX, 0, False)
 dev.setGain(SOAPY_SDR_RX, 0, 30)
 print("read back:", dev.getFrequency(SOAPY_SDR_RX, 0), dev.getSampleRate(SOAPY_SDR_RX, 0), dev.getGain(SOAPY_SDR_RX, 0))
@@ -87,15 +89,15 @@ res["clean"] = stream(dev, a.seconds, keep=keep)
 print(json.dumps(res["clean"]))
 print("segment 2: retune + gain change while streaming")
 res["changes"] = stream(dev, 8, events=[
-    (2, lambda: dev.setFrequency(SOAPY_SDR_RX, 0, 5200e6), "freq 5200 MHz"),
-    (4, lambda: dev.setFrequency(SOAPY_SDR_RX, 0, 5180e6), "freq 5180 MHz"),
+    (2, lambda: dev.setFrequency(SOAPY_SDR_RX, 0, a.freq + 20e6), "freq +20 MHz"),
+    (4, lambda: dev.setFrequency(SOAPY_SDR_RX, 0, a.freq), "freq back"),
     (6, lambda: dev.setGain(SOAPY_SDR_RX, 0, 20), "gain 20 dB")])
 print(json.dumps(res["changes"]))
 del dev
 print("segment 3: re-open after teardown")
 dev = SoapySDR.Device(a.args)  # a string: a plain dict hits a python3-soapysdr 0.8.1 overload quirk
 dev.setSampleRate(SOAPY_SDR_RX, 0, a.rate)
-dev.setFrequency(SOAPY_SDR_RX, 0, 5180e6)
+dev.setFrequency(SOAPY_SDR_RX, 0, a.freq)
 res["reopen"] = stream(dev, 3)
 print(json.dumps(res["reopen"]))
 del dev
