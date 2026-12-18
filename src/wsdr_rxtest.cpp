@@ -400,7 +400,10 @@ int main(int argc, char **argv) {
   }
   if (hop_ms) { // the banks of each gain must sit at its level on both paths; -1: a change was under way
     for (const double g : {set.gain_db, hop_db, -1.0}) {
-      const double q = g < 0 ? -1 : Receiver::gain_of(Receiver::igi_for(g, c.cu), c.cu); // as BankMeta has it
+      RxSettings gs = rx.settings();
+      gs.gain_db = g;
+      gs.agc = false;
+      const double q = g < 0 ? -1 : rx.applied_gain_db(gs); // as BankMeta has it (on either kind of adapter)
       std::vector<double> a, b;
       for (const Lvl &l : lvls)
         if (l.gain == q)

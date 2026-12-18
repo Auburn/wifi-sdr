@@ -16,8 +16,9 @@
 // Gain: fixed (manual) LNA 0..4 + LPF 0..8 from gain_db, the table below; agc hands gain to the card's AGC.
 // A new centre within one band goes to the running stream (TUNE, ~12 ms, no stop) and what the card sent until
 // the reader has caught up, at least 2 ms, is thrown away; any other change (gain, rate, band) stops and starts
-// it (~300 ms, most of it the module's GAIN; the same with GAIN on a running stream, which restarts the capture
-// inside the module). Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
+// it (~40 ms of samples; GAIN on a running stream would restart the capture inside the module anyway, chain
+// order unknown after). With a module before mt-wifi-sdr d41ecd3, whose mailbox waits slept 10 ms a command,
+// that was ~320 ms. Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
 #include "receiver.h"
 
 #include <algorithm>
