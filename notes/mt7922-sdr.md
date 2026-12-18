@@ -50,6 +50,22 @@ all 501 registers restored, Wi-Fi and Bluetooth back without a reboot.
   every Wi-Fi preamble. Compare the 8822B at 20 MHz width, whose OFDM CCA/AGC froze the LA capture in
   120-sample runs (README "Bandwidth").
 
+## Update, 2026-12-18
+
+The continuation below went on in a private fork (snokvist/mt-wifi-sdr; FINDINGS and STATUS there):
+
+- **5 GHz works** (5150-5850 MHz) on A-die tables read from our own die. Our own 2.4 GHz tables also beat
+  the author's on our die (more OFDM preambles, same beacon SNR).
+- **Both chains at once:** another capture-mux setting (layout from w1700k-sdr's MT7996 notes)
+  interleaves chain 0 and chain 1, at 40 MS/s each continuous (320 MB/s; 60 s, 0 drops, 0 gaps).
+  80 MS/s each is gapped.
+- **The zero runs are avoided, not explained:** that tap sits before the blanking; 0 runs/s against
+  ~2000/s on the old tap.
+- **Against the 8812BU on the same air at 40 MS/s:** at 5190 MHz chain 1 gets 27-28 dB beacon SNR and
+  97-99 % L-STF detection, against 30.6 dB and 99 % on the 8812BU (chain 0 is ~12 dB worse there). At
+  2422 MHz chain 0 is ahead (19.4 against 14.3 dB).
+- 60 s zero-fault runs at 40 and 80 MS/s on one chain.
+
 ## Gaps against wifi-sdr
 
 | | wifi-sdr (8812BU) | MT7922 today | Closable? |
