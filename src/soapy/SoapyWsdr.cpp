@@ -306,6 +306,7 @@ public:
       return SOAPY_SDR_NOT_SUPPORTED;
     if (is_tx(stream)) {
       _burst.clear();
+      _tx_refused = false;
       _tx_status = 0;
       return 0;
     }
@@ -334,20 +335,26 @@ public:
   int deactivateStream(SoapySDR::Stream *stream, const int flags, const long long) override {
     if (flags)
       return SOAPY_SDR_NOT_SUPPORTED;
-    if (is_tx(stream))
+    if (is_tx(stream)) {
+      _tx_refused = false;
       return _burst.empty() ? 0 : send_burst();
+    }
     stop_worker();
     return 0;
   }
-  // TX: collects the burst; SOAPY_SDR_END_BURST sends it (blocking). A burst over the limit is refused, never cut short.
+  // TX: collects the burst; SOAPY_SDR_END_BURST sends it (blocking). A burst over the limit is refused up to its
+  // END_BURST, never cut short.
   int writeStream(SoapySDR::Stream *stream, const void *const *buffs, const size_t n, int &flags, const long long,
                   const long) override {
     if (!is_tx(stream))
       return SOAPY_SDR_STREAM_ERROR;
     if (flags & SOAPY_SDR_HAS_TIME)
       return SOAPY_SDR_NOT_SUPPORTED;
-    if (static_cast<double>(_burst.size() / 2 + n) > Receiver::kTxMaxS * _tx_rate) {
-      SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: a transmit burst is at most %.0f s; dropped", Receiver::kTxMaxS);
+    const bool ends = flags & SOAPY_SDR_END_BURST;
+    if (_tx_refused || static_cast<double>(_burst.size() / 2 + n) > Receiver::kTxMaxS * _tx_rate) {
+      if (!_tx_refused)
+        SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: a transmit burst is at most %.0f s; dropped", Receiver::kTxMaxS);
+      _tx_refused = !ends;
       _burst.clear();
       return SOAPY_SDR_STREAM_ERROR;
     }
@@ -359,12 +366,13 @@ public:
       for (size_t i = 0; i < 2 * n; i++) // (a NaN becomes 0)
         _burst.push_back(static_cast<int16_t>(std::lrint(x[i] >= 1 ? 32767.f : x[i] <= -1 ? -32767.f : x[i] == x[i] ? x[i] * 32767.f : 0.f)));
     }
-    if ((flags & SOAPY_SDR_END_BURST) && !_burst.empty())
+    if (ends && !_burst.empty())
       if (const int r = send_burst(); r != 0)
         return r;
     return static_cast<int>(n);
   }
-  // TX: what became of the last burst, once: its end, SOAPY_SDR_UNDERFLOW, or SOAPY_SDR_TIMEOUT if there is nothing to tell
+  // TX: what became of the last burst, once: 0 (all sent), SOAPY_SDR_UNDERFLOW, SOAPY_SDR_STREAM_ERROR (cut short), or
+  // SOAPY_SDR_TIMEOUT if there is nothing to tell
   int readStreamStatus(SoapySDR::Stream *stream, size_t &chanMask, int &flags, long long &timeNs, const long) override {
     chanMask = 0;
     flags = 0;
@@ -376,7 +384,7 @@ public:
       return SOAPY_SDR_TIMEOUT;
     chanMask = 1;
     flags = SOAPY_SDR_END_BURST;
-    return end == 4 ? SOAPY_SDR_UNDERFLOW : 0;
+    return end == 1 ? 0 : end == 4 ? SOAPY_SDR_UNDERFLOW : SOAPY_SDR_STREAM_ERROR;
   }
   // Hands out what the current bank has left, then whole banks already waiting (no more waiting).
   int readStream(SoapySDR::Stream *stream, void *const *buffs, const size_t numElems, int &flags, long long &timeNs,
@@ -653,6 +661,7 @@ private:
   std::unique_ptr<WsdrStream> _tx; // the TX stream; _burst: what it has collected, int16 I, Q
   std::vector<int16_t> _burst;
   double _tx_rate = 5e6;
+  bool _tx_refused = false; // the burst being written is over the limit
   uint32_t _tx_status = 0; // readStreamStatus: TxResult::end of a burst not told yet
   std::atomic<bool> _active{false}, _reported{false};
   std::mutex _updm;      // update()

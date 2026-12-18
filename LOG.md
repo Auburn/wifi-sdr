@@ -497,3 +497,9 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 ## 2026-12-18 — MT7922: dropouts while transmitting, found and fixed in the module
 - The card's own receiver was left on and woke up for ~0.1 s after every burst; a burst sent in that time was cut again and again. The
   module now switches it off for each burst: 40 bursts of 1 s, all provoked, without a dropout. No change in this library.
+
+## 2026-12-19 — MT7922: correctness review
+- A gain change is compared in the card's own steps: 12.0 to 12.5 dB did nothing before, while `applied_gain_db()` showed the new value.
+- SoapySDR transmit: a burst that is cut short now reads as an error in `readStreamStatus`, and one over the limit is refused up to its end;
+  before, the pieces written after the refusal went out as a burst of their own.
+- The first ~0.1 s of receiving right after a burst is not clean (wrong level, short zero runs): the card's own receiver wakes up.
