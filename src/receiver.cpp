@@ -408,15 +408,10 @@ int64_t SweepGrid::slot_at(double utc, double gap_s, double min_listen_s, double
   return n + 1;
 }
 
-// A grid step needs at least this much of its slot to listen (else it waits for the next slot).
-static constexpr double kGridMinListen = 0.05;
-
 void Receiver::sweep(const std::vector<double> &centres, double dwell_s, double gap_s, SweepGrid grid) {
   if (gap_s < 0)
     throw std::invalid_argument("sweep: the gap must be >= 0");
-  if (grid.period_s > 0 && _mt_fd >= 0)
-    throw std::invalid_argument("sweep grid: not on the MT7922 (dwell sweeps only)");
-  if (grid.period_s > 0 && grid.period_s <= gap_s + kGridMinListen)
+  if (grid.period_s > 0 && grid.period_s <= gap_s + SweepGrid::kMinListen)
     throw std::invalid_argument("sweep grid: the period must be longer than the gap + 50 ms");
   {
     std::lock_guard<std::mutex> l(_m);
@@ -533,7 +528,7 @@ void Receiver::worker() {
       if (!_sweep.empty()) {
         if (_grid.period_s > 0) {
           grid = true;
-          const int64_t n = _grid.slot_at(utc_now(), _gap_s, kGridMinListen, &slot_start);
+          const int64_t n = _grid.slot_at(utc_now(), _gap_s, SweepGrid::kMinListen, &slot_start);
           const auto len = static_cast<int64_t>(_sweep.size());
           _sweep_step = static_cast<size_t>(n % len);
           _sweep_pass = static_cast<uint32_t>(n / len);

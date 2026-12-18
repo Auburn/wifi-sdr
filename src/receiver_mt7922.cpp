@@ -18,7 +18,8 @@
 // the reader has caught up, at least 2 ms, is thrown away; any other change (gain, rate, band) stops and starts
 // it (~40 ms of samples; GAIN on a running stream would restart the capture inside the module anyway, chain
 // order unknown after). With a module before mt-wifi-sdr d41ecd3, whose mailbox waits slept 10 ms a command,
-// that was ~320 ms. Either way a new gen. Dwell sweeps work; grid sweeps do not (sweep() refuses them).
+// that was ~320 ms. Either way a new gen. A grid sweep's step is tuned as soon as the one before has ended, and what the
+// card sends until its slot starts is thrown away. A sweep step outside the bands is an Error for its time, then the next.
 #include "receiver.h"
 
 #include <algorithm>
@@ -70,6 +71,13 @@ MtGain mt_gain(double db) {
   return {lna, lpf, kLnaDb[lna] + lpf * kLpfStepDb};
 }
 
+// The card's permanent MAC, as mt-wifi-sdr's sdr-up.sh gave it to the module (no Wi-Fi interface exists in SDR mode); or "".
+std::string mt_mac() {
+  std::string m;
+  std::getline(std::ifstream("/sys/module/mt7921e/parameters/sdr_mac"), m);
+  return m.size() == 17 && m.find_first_not_of("0123456789abcdef:") == std::string::npos ? m : std::string();
+}
+
 // The card's band (0: 2.4, 1: 5, 2: 6 GHz) for a centre, or -1. TUNE stays within one; across them the
 // module stops and restarts the stream (a PHY write), so the worker does that itself.
 int mt_band(double centre_hz) {
@@ -110,6 +118,7 @@ void Receiver::mt_open() {
   _caps.max_rate_sel = 1;
   _caps.gapped_min_rate_sel = 6;
   _caps.paths = 2;
+  _caps.mac = mt_mac();
   _caps.gain_step = kLpfStepDb;
   _caps.gain_max = kMtGainMax;
   std::ifstream tx("/sys/module/mt7921e/parameters/sdr_tx");
@@ -176,10 +185,10 @@ void Receiver::mt_worker() {
   bool odd = false;
   // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
   // settled, until a read comes back short (the reader has caught up) and at least 2 ms have passed. Counts
-  // the words, so the chains stay in step.
-  const auto discard_retune = [&] {
+  // the words, so the chains stay in step. A grid step: also until its slot starts (until, UTC; 0: none).
+  const auto discard = [&](double until) {
     const auto end = clk::now() + std::chrono::milliseconds(2);
-    for (bool caught_up = false; !caught_up || clk::now() < end;) {
+    for (bool caught_up = false; !caught_up || clk::now() < end || (until > 0 && utc_now() < until && _active && !_restart);) {
       pollfd p{_mt_fd, POLLIN, 0};
       if (::poll(&p, 1, 5) <= 0 || !(p.revents & POLLIN)) {
         caught_up = true;
@@ -207,6 +216,14 @@ void Receiver::mt_worker() {
   int run_band = -1;
   bool run_both = false;
   double run_centre = 0;
+  uint64_t seq = 0;
+  const auto next_step = [&](uint32_t id) { // of a dwell sweep; id: the sweep the finished step belongs to
+    std::lock_guard<std::mutex> l(_m);
+    if (_sweep_id == id && !_sweep.empty() && ++_sweep_step >= _sweep.size()) {
+      _sweep_step = 0;
+      _sweep_pass++;
+    }
+  };
   while (_active) {
     for (;;) { // let a burst of setter calls settle
       clk::time_point last;
@@ -225,10 +242,20 @@ void Receiver::mt_worker() {
     uint32_t gen, cfg, pass = 0, sweep_id = 0;
     int step = -1;
     double dwell_s = 0, gap_s = 0;
+    bool grid = false;
+    double slot_start = 0, slot_end = 0; // grid: when this step listens (UTC), as in Receiver::worker
     {
       std::lock_guard<std::mutex> l(_m);
       cur = _set;
       if (!_sweep.empty()) {
+        if (_grid.period_s > 0) {
+          grid = true;
+          const int64_t n = _grid.slot_at(utc_now(), _gap_s, SweepGrid::kMinListen, &slot_start);
+          const auto len = static_cast<int64_t>(_sweep.size());
+          _sweep_step = static_cast<size_t>(n % len);
+          _sweep_pass = static_cast<uint32_t>(n / len);
+          slot_end = _grid.t0_utc + static_cast<double>(n + 1) * _grid.period_s - _gap_s;
+        }
         step = static_cast<int>(_sweep_step % _sweep.size());
         cur.freq = _sweep[step];
         pass = _sweep_pass;
@@ -259,21 +286,25 @@ void Receiver::mt_worker() {
                     " MHz is outside its bands (2390-2500, 5150-5850, 5925-6440 MHz)";
         _st.cfg = cfg;
       }
-      while (_active && !_restart)
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      const auto t0 = clk::now();
+      const auto over = [&] {
+        return step >= 0 && (grid ? utc_now() >= slot_end : clk::now() - t0 >= std::chrono::duration<double>(dwell_s + gap_s));
+      };
+      while (_active && !_restart && !over())
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      if (_active && !_restart && !grid)
+        next_step(sweep_id);
       continue;
     }
     const MtGain g = mt_gain(cur.gain_db);
     const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
     const bool same_gain = gs.manual == run_gain.manual && (!gs.manual || (gs.lna == run_gain.lna && gs.lpf == run_gain.lpf));
-    bool ok = true;
+    bool ok = true, retuned = false;
     if (running && run_both == both && run_band == band && same_gain) {
       // the same rate, band and gain: retune the running stream (if the centre moved at all)
       if (centre != run_centre) {
         const uint64_t hz = static_cast<uint64_t>(std::llround(centre));
-        ok = ::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) == 0;
-        if (ok)
-          discard_retune();
+        ok = retuned = ::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) == 0;
       }
     } else {
       if (running)
@@ -301,6 +332,10 @@ void Receiver::mt_worker() {
     run_centre = centre;
     mt7921_sdr_info info0{};
     ::ioctl(_mt_fd, MT7921_SDR_INFO, &info0);
+    if (retuned || grid)
+      discard(slot_start);
+    if (grid && (!_active || _restart))
+      continue; // stopped or changed while waiting: take the slot again from the top
     BankMeta meta;
     meta.gen = gen;
     meta.cfg = cfg;
@@ -311,7 +346,8 @@ void Receiver::mt_worker() {
     meta.step = step;
     meta.pass = pass;
     meta.gain_db = cur.agc ? -1 : g.db;
-    CaptureClock cc(static_cast<double>(kBank) / fs, false);
+    const double bank_s = static_cast<double>(kBank) / fs;
+    CaptureClock cc(bank_s, false);
     {
       std::lock_guard<std::mutex> l(_m);
       _st.state = RxState::Streaming;
@@ -326,17 +362,17 @@ void Receiver::mt_worker() {
     }
     _hw_channel = ch;
     _hw_width = width;
-    uint64_t seq = 0;
+    uint64_t run_banks = 0;
     size_t fill = 0;
     bool skip_b = both && odd; // a chain 1 word whose chain 0 word went before this run: dropped
     uint32_t half = 0;         // both chains: the chain 0 word of the pair being read (odd set)
     std::string why;
     bool lost = false;
     const auto t_start = clk::now();
-    auto t_info = t_start, t_data = t_start;
+    auto t_data = t_start;
     bool step_done = false;
-    while (_active && !_restart) {
-      if (step >= 0 && clk::now() - t_start >= std::chrono::duration<double>(dwell_s)) {
+    while (_active && !_restart && !step_done) {
+      if (step >= 0 && !grid && clk::now() - t_start >= std::chrono::duration<double>(dwell_s)) {
         step_done = true;
         break;
       }
@@ -367,6 +403,15 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
+      // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
+      mt7921_sdr_info info{};
+      if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
+          (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
+        why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
+              std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
+              std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
+        break;
+      }
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
@@ -386,33 +431,28 @@ void Receiver::mt_worker() {
         }
         if (fill == kBank) {
           fill = 0;
-          meta.seq = seq++;
           meta.t_utc = cc.stamp(utc_now(), 0, 0);
+          if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
+            step_done = true;
+            if (run_banks == 0) {
+              std::lock_guard<std::mutex> l(_m);
+              _st.late_steps++;
+            }
+          }
+          if (step_done) // (the rest of this read is only counted, so the chains stay in step)
+            continue;
+          meta.seq = seq++;
+          run_banks++;
           _sink(reinterpret_cast<const uint8_t *>(bank.data()), kBank * 8, meta);
+          step_done = grid && meta.t_utc + bank_s >= slot_end;
           std::lock_guard<std::mutex> l(_m);
           _st.banks++;
         }
       }
-      if (t_data - t_info >= std::chrono::milliseconds(100)) { // the card's own loss counters
-        t_info = t_data;
-        mt7921_sdr_info info{};
-        if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
-            (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
-          why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
-                std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
-                std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
-          break;
-        }
-      }
     }
-    {
-      std::lock_guard<std::mutex> l(_m);
-      if (step_done && _sweep_id == sweep_id && !_sweep.empty() && ++_sweep_step >= _sweep.size()) {
-        _sweep_step = 0;
-        _sweep_pass++;
-      }
-    }
-    if (step_done && gap_s > 0 && !_restart && _active) { // the gap: the card idle
+    if (step_done && !grid)
+      next_step(sweep_id);
+    if (step_done && !grid && gap_s > 0 && !_restart && _active) { // the gap: the card idle
       stop_drain();
       running = false;
       std::this_thread::sleep_for(std::chrono::duration<double>(gap_s));
@@ -423,7 +463,7 @@ void Receiver::mt_worker() {
     }
     stop_drain();
     running = false;
-    if (seq > 0) // it ran: count this fault as the first of a new row
+    if (run_banks > 0) // it ran: count this fault as the first of a new row
       consecutive_faults = 0;
     if (fault("stream fault (restarting): " + why, lost))
       break;
