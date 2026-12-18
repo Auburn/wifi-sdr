@@ -54,15 +54,16 @@ all 501 registers restored, Wi-Fi and Bluetooth back without a reboot.
 
 The continuation below went on in a private fork (snokvist/mt-wifi-sdr; FINDINGS and STATUS there):
 
-- **5 GHz works** (5150-5850 MHz) on A-die tables read from our own die, and **6 GHz tunes and streams**
-  (5925-6440 MHz; no 6 GHz transmitter was in range to show reception). Our own 2.4 GHz tables also beat
+- **5 GHz works** (5150-5850 MHz) on A-die tables read from our own die, and **6 GHz receives**
+  (5925-6440 MHz; a radiated CW from an 8812BU at 5995 and 6145 MHz, lowest TX power, on both chains). Our own 2.4 GHz tables also beat
   the author's on our die (more OFDM preambles, same beacon SNR).
 - **Both chains at once:** another capture-mux setting (layout from w1700k-sdr's MT7996 notes)
   interleaves chain 0 and chain 1, at 40 MS/s each continuous (320 MB/s; 60 s, 0 drops, 0 gaps).
   80 MS/s each is gapped.
 - **The zero runs are fixed:** one PHY field (chain 0 CSD `0x83000124` [27:24], stock 0xf) gates a
-  ~1.3 us blanking at packet detect; cleared at bring-up, both single-chain taps have none (60 s runs at
-  40 and 80 MS/s), and the dual tap never had them.
+  ~1.3 us blanking at packet detect (the PHY applying a gain update); cleared at bring-up, both
+  single-chain taps have none (60 s runs at 40 and 80 MS/s), and the dual tap never had them. Chain 1's
+  manual gain then goes through its own A-die clamp.
 - **Against the 8812BU on the same air at 40 MS/s:** at 5190 MHz chain 1 gets 27-28 dB beacon SNR and
   97-99 % L-STF detection, against 30.6 dB and 99 % on the 8812BU (chain 0 is ~12 dB worse there). At
   2422 MHz chain 0 is ahead (19.4 against 14.3 dB).
