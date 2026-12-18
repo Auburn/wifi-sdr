@@ -656,6 +656,23 @@ restarts with a 2 ms drain, the "FastRetune + 2 ms drain, no gap" row below. The
 - Open: what the downward settle waits for (a VCO-calibration done bit would let a hop end exactly);
   a persistent reader (no URB cancel/post) and no CPU reload between steps (~6 ms more off the restart).
 
+### Retune hysteresis for a dragged frequency (8822B, USB 3, 2026-12-18, `evidence/retune-hysteresis/`)
+- **The cost today.** Each `Receiver::set()` whose frequency lands nearer another 5 MHz centre ends the run and
+  starts one on that centre: a hole of 77-85 ms at each crossing for a client that drags the frequency (SDR++
+  through the Soapy module; here a call every 16 ms). A drag swinging +-2 MHz over a raster boundary
+  (5192.5 MHz) at 40 MS/s: 9 holes in 20 s, 96.6 % of the time covered; +-6 MHz around 5190: 20 holes, 92.4 %.
+- **`RxSettings::max_shift_hz`** (opt-in, 0 = as before): while only the frequency moves and stays closer than
+  that to the running centre, the run goes on with the larger shift (`BankMeta::shift_hz`); 300 ms after the last
+  change the Receiver restarts once on the nearest centre. The Soapy module sets fs / 8 (5 MHz at 40 MS/s);
+  wsdr-studio tunes on the 5 MHz grid and leaves it 0.
+- **Measured** (2 runs each, `drag.cpp`): the +-2 MHz wiggle 9 holes -> **0**, 96.6 -> **100 %**; the +-6 MHz
+  drag 20 -> 19 holes, 92.4 -> 92.9 %: a 5 MHz limit is one raster step, so a drag that keeps going still
+  restarts once per 5 MHz. With the option at 0 the branch matched main (20 / 9 holes). A hold 3 MHz off the
+  running centre (nearest: the next one) ended on the nearest centre with a -2 MHz shift, as main.
+- **Against it.** The band edge on the shifted side is aliased, up to 5 MHz of the 40 instead of 2.5, for as
+  long as the frequency keeps moving and 300 ms after. Not run: the 8822C path, rates below 40 MS/s (there fs / 8
+  is 2.5 MHz or less and changes nothing), a real SDR++ session.
+
 ### Narrowband widths below 20 MS/s (8822B, 2026-12-05, `evidence/usb2-ideas/narrowband-*.txt`)
 - `Session` used to map every width but 40 and 80 to 20 MHz, so the 5 / 10 MHz widths were never on.
   devourer's narrowband set divides the baseband and the LA clock: fs = 20 MHz >> rate_sel at 5 MHz, 40 MHz
@@ -934,23 +951,6 @@ on channel 36 and on 2.4 GHz channel 1, nothing transmitted. Adapter A 40:a5:ef:
   real.
 - **Recording to /dev/shm** made the sink stall up to 12 ms in one 12 s run (229 banks lost on bus 8, which
   loses none otherwise); 3 s recordings lost none. Treat a tmpfs as a slow disk once the page cache is full.
-
-### Retune hysteresis for a dragged frequency (8822B, USB 3, 2026-12-18, `evidence/retune-hysteresis/`)
-- **The cost today.** Each `Receiver::set()` whose frequency lands nearer another 5 MHz centre ends the run and
-  starts one on that centre: a hole of 77-85 ms at each crossing for a client that drags the frequency (SDR++
-  through the Soapy module; here a call every 16 ms). A drag swinging +-2 MHz over a raster boundary
-  (5192.5 MHz) at 40 MS/s: 9 holes in 20 s, 96.6 % of the time covered; +-6 MHz around 5190: 20 holes, 92.4 %.
-- **`RxSettings::max_shift_hz`** (opt-in, 0 = as before): while only the frequency moves and stays closer than
-  that to the running centre, the run goes on with the larger shift (`BankMeta::shift_hz`); 300 ms after the last
-  change the Receiver restarts once on the nearest centre. The Soapy module sets fs / 8 (5 MHz at 40 MS/s);
-  wsdr-studio tunes on the 5 MHz grid and leaves it 0.
-- **Measured** (2 runs each, `drag.cpp`): the +-2 MHz wiggle 9 holes -> **0**, 96.6 -> **100 %**; the +-6 MHz
-  drag 20 -> 19 holes, 92.4 -> 92.9 %: a 5 MHz limit is one raster step, so a drag that keeps going still
-  restarts once per 5 MHz. With the option at 0 the branch matched main (20 / 9 holes). A hold 3 MHz off the
-  running centre (nearest: the next one) ended on the nearest centre with a -2 MHz shift, as main.
-- **Against it.** The band edge on the shifted side is aliased, up to 5 MHz of the 40 instead of 2.5, for as
-  long as the frequency keeps moving and 300 ms after. Not run: the 8822C path, rates below 40 MS/s (there fs / 8
-  is 2.5 MHz or less and changes nothing), a real SDR++ session.
 
 ### Unknowns (Phase 2 exit list)
 1. Does dbg port 0x8fc = 0 give a live bus on *our* unit? devourer reports dbg_port 0 as dead and uses
