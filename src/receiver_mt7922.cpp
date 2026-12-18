@@ -451,7 +451,8 @@ void Receiver::mt_worker() {
             _st.banks++;
             // As in Receiver::worker: the shift follows a frequency change that needs no restart, and once such
             // changes stop, the run moves to the nearest centre.
-            meta.shift_hz = (step < 0 && _cfg == cfg ? _set.freq : cur.freq) - centre;
+            if (step < 0 && _cfg == cfg) // (else it stays: banks of this read may still go out after a hardware change)
+              meta.shift_hz = _set.freq - centre;
             if (_recentre_at != clk::time_point{} && clk::now() >= _recentre_at) {
               _recentre_at = {};
               _cfg++;
