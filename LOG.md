@@ -532,3 +532,9 @@ loss is reported and the stream restarts once.
 ## 2026-12-19 — MT7922: transmit gain
 - `Receiver::send` takes `gain_db`, and the Soapy module has a TX gain element "TX": 0 (the default, the lowest power) to 9.5 dB, if the module has
   `MT7921_SDR_TX_GAIN` (mt-wifi-sdr b08c789). Checked with three bursts at 5 and 9.5 dB through SoapySDR: within 0.6 dB, signal quality as before.
+
+## 2026-12-19 — MT7922: transmit stream
+- `Receiver::tx_start`, `tx_write` and `tx_stop` replace `Receiver::send`, and the Soapy module's TX channel passes samples on as they come instead of collecting a burst of at
+  most 8 s: continuous signals, or packets with silence between them. Needs mt-wifi-sdr's `MT7921_SDR_TX_START`.
+- Checked on the card with nothing on air (`evidence/mt7922/tx-stream/`): 5 s at 1 and 5 MS/s as CS16 and CF32, 60 packets with silence only between them, a new start after 10 s of
+  nothing and after a held-up feeder, deactivate from another thread, RX and TX in turns, 10 s from GNU Radio's `soapy.sink`: every sample sent, no gaps. Through SoapySDR not on air yet.

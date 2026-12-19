@@ -9,8 +9,8 @@ bulk-IN (C2H) path. On the host, the banks are reassembled, checked for gaps and
 offered as an SDR stream. Chip bring-up (firmware, RF, tuning) comes from
 [devourer](https://github.com/OpenIPC/devourer), a userspace libusb driver.
 
-Status: **experimental, receive only**, plus one experimental transmitter: [analog video](#experimental-analog-video-tx)
-as a test source for the receive side. Every number here was measured on two bench units on one host.
+Status: **experimental, receive only**, plus two experimental transmitters: [analog video](#experimental-analog-video-tx)
+as a test source for the receive side, and any I/Q with the MT7922. Every number here was measured on two bench units on one host.
 The evidence is under [`evidence/`](evidence/), and the details are in [FINDINGS.md](FINDINGS.md).
 
 ## What works
@@ -91,9 +91,9 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
   plug. `wsdr::request_usb3()` switches it to USB 3, as rtw88 does at probe; `request_usb2()` switches it
   back without a replug (`build/wsdr_usbmode --bus N --port P --to 2|3`).
 
-The Realtek chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`). The MT7922 can send bursts of any I/Q
-(`Receiver::send`, and a TX channel in the Soapy module; `tools/soapy_tx.py`): 50 kS/s to 5.85 MS/s, at most 8 s each, and its
-kernel module allows only 5805 MHz, from the lowest power (the default) to 9.5 dB above it, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
+The Realtek chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`). The MT7922 can send any I/Q, continuously or as
+packets with silence between them (`Receiver::tx_start`, and a TX channel in the Soapy module; `tools/soapy_tx.py`): 50 kS/s to 5.85 MS/s.
+It needs an mt-wifi-sdr with `MT7921_SDR_TX_START`, whose kernel module allows only 5805 MHz, from the lowest power (the default) to 9.5 dB above it, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
 
 ## Front ends
 
@@ -344,7 +344,7 @@ on USB 3 (`wsdr_usbmode --to 3`).
 
 ## Safety
 
-- The tools only receive, except `wsdr_vtx` and the research probe `wsdr_txprobe` (bench rules:
+- The tools only receive, except `wsdr_vtx`, the Soapy module's TX channel (`soapy_tx.py`) and the research probe `wsdr_txprobe` (bench rules:
   `lab/`). On-chip code lives in RAM and is gone after a power cycle.
 - The tools never write to efuse or flash, and never change the VID/PID. The registers they touch are
   snapshotted and restored.

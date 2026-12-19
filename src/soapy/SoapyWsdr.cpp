@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // SoapySDR driver "wsdr": the RTL8812BU (RTL8822B), RTL8812CU (RTL8822C) and RTL8812EU (RTL8822E) LA streams, and
-// the MediaTek MT7922 in SDR mode, as SDR receivers.
+// the MediaTek MT7922 in SDR mode, as SDR receivers; the MT7922 also transmits.
 //
 // Build and use (no system install needed):
 //   cmake -S . -B build-soapy -DWSDR_SOAPY=ON && cmake --build build-soapy -j --target wsdrSupport
@@ -29,10 +29,13 @@
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
-//                transmits bursts, if its module allows it (Receiver::send): one TX channel at 5805 MHz, 1 / 2 / 4 / 5
+//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5805 MHz, 1 / 2 / 4 / 5
 //                MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
-//                of full scale. writeStream collects samples; the burst goes out at SOAPY_SDR_END_BURST or at
-//                deactivateStream and blocks until it is over. At most 8 s; not while the RX stream is active.
+//                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
+//                with silence whenever nothing is written, until deactivateStream, which sends what is left first
+//                (SOAPY_SDR_END_BURST changes nothing), or until nothing was written for 10 s. SOAPY_SDR_UNDERFLOW from
+//                writeStream: samples written before were lost, this call's weren't taken, the next one starts again.
+//                Rate and gain count from the next start. Not while the RX stream is active.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
 //                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s; its lower rates
@@ -276,7 +279,6 @@ public:
       _tx = std::make_unique<WsdrStream>();
       _tx->tx = true;
       _tx->format = format;
-      _burst.clear();
       return reinterpret_cast<SoapySDR::Stream *>(_tx.get());
     }
     std::vector<size_t> chans = channels.empty() ? std::vector<size_t>{0} : channels;
@@ -293,7 +295,9 @@ public:
   }
   void closeStream(SoapySDR::Stream *stream) override {
     if (is_tx(stream)) {
-      _burst.clear(); // (never sent: deactivateStream sends)
+      _tx_active = false; // (first: a client that keeps writing would hold the lock again and again)
+      std::lock_guard<std::mutex> l(_txm);
+      tx_off();
       _tx.reset();
       return;
     }
@@ -306,13 +310,19 @@ public:
     if (flags)
       return SOAPY_SDR_NOT_SUPPORTED;
     if (is_tx(stream)) {
-      _burst.clear();
-      _tx_refused = false;
-      _tx_status = 0;
+      if (_active) {
+        SoapySDR::log(SOAPY_SDR_ERROR, "wsdr: deactivate the RX stream before transmitting");
+        return SOAPY_SDR_STREAM_ERROR;
+      }
+      _tx_active = true;
       return 0;
     }
     if (_active)
       return 0;
+    if (_tx_active) {
+      SoapySDR::log(SOAPY_SDR_ERROR, "wsdr: deactivate the TX stream before receiving");
+      return SOAPY_SDR_STREAM_ERROR;
+    }
     std::vector<size_t> chans;
     {
       std::lock_guard<std::mutex> l(_streamm);
@@ -337,55 +347,59 @@ public:
     if (flags)
       return SOAPY_SDR_NOT_SUPPORTED;
     if (is_tx(stream)) {
-      _tx_refused = false;
-      return _burst.empty() ? 0 : send_burst();
+      _tx_active = false; // (first: a client that keeps writing would hold the lock again and again)
+      std::lock_guard<std::mutex> l(_txm);
+      return tx_off();
     }
     stop_worker();
     return 0;
   }
-  // TX: collects the burst; SOAPY_SDR_END_BURST sends it (blocking). A burst over the limit is refused up to its
-  // END_BURST, never cut short.
-  int writeStream(SoapySDR::Stream *stream, const void *const *buffs, const size_t n, int &flags, const long long,
-                  const long) override {
-    if (!is_tx(stream))
-      return SOAPY_SDR_STREAM_ERROR;
+  // TX: passes the samples on as they come; waits for room while the driver's buffer (52 ms at 5 MS/s) is over half full.
+  int writeStream(SoapySDR::Stream *stream, const void *const *buffs, const size_t numElems, int &flags, const long long,
+                  const long timeoutUs) override {
     if (flags & SOAPY_SDR_HAS_TIME)
       return SOAPY_SDR_NOT_SUPPORTED;
-    const bool ends = flags & SOAPY_SDR_END_BURST;
-    if (_tx_refused || static_cast<double>(_burst.size() / 2 + n) > Receiver::kTxMaxS * _tx_rate) {
-      if (!_tx_refused)
-        SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: a transmit burst is at most %.0f s; dropped", Receiver::kTxMaxS);
-      _tx_refused = !ends;
-      _burst.clear();
+    std::unique_lock<std::mutex> l(_txm);
+    if (!is_tx(stream) || !_tx_active) {
+      l.unlock();
+      usleep(static_cast<useconds_t>(std::clamp(timeoutUs, 0L, 100000L))); // (a client may go on calling after an error)
       return SOAPY_SDR_STREAM_ERROR;
     }
-    if (_tx->format == SOAPY_SDR_CS16) {
-      const auto *x = static_cast<const int16_t *>(buffs[0]);
-      _burst.insert(_burst.end(), x, x + 2 * n);
-    } else {
+    const size_t n = std::min(numElems, size_t{65536});
+    if (!n)
+      return 0;
+    const auto *iq = static_cast<const int16_t *>(buffs[0]);
+    if (_tx->format == SOAPY_SDR_CF32) {
       const auto *x = static_cast<const float *>(buffs[0]);
+      _tx_iq.resize(2 * n);
       for (size_t i = 0; i < 2 * n; i++) // (a NaN becomes 0)
-        _burst.push_back(static_cast<int16_t>(std::lrint(x[i] >= 1 ? 32767.f : x[i] <= -1 ? -32767.f : x[i] == x[i] ? x[i] * 32767.f : 0.f)));
+        _tx_iq[i] = static_cast<int16_t>(std::lrint(x[i] >= 1 ? 32767.f : x[i] <= -1 ? -32767.f : x[i] == x[i] ? x[i] * 32767.f : 0.f));
+      iq = _tx_iq.data();
     }
-    if (ends && !_burst.empty())
-      if (const int r = send_burst(); r != 0)
+    for (int tries = 0; tries < 2; tries++) {
+      if (!_tx_on) {
+        try {
+          _rx.tx_start(_tx_rate, _tx_gain);
+        } catch (const std::exception &e) {
+          SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", e.what());
+          break;
+        }
+        _tx_on = true;
+        _tx_written = 0;
+      }
+      const long w = _rx.tx_write(iq, n, timeoutUs);
+      if (w >= 0) {
+        _tx_written += static_cast<uint64_t>(w);
+        return w ? static_cast<int>(w) : SOAPY_SDR_TIMEOUT;
+      }
+      const int r = tx_off(); // it ended by itself
+      if (r == SOAPY_SDR_UNDERFLOW)
         return r;
-    return static_cast<int>(n);
-  }
-  // TX: what became of the last burst, once: 0 (all sent), SOAPY_SDR_UNDERFLOW, SOAPY_SDR_STREAM_ERROR (cut short), or
-  // SOAPY_SDR_TIMEOUT if there is nothing to tell
-  int readStreamStatus(SoapySDR::Stream *stream, size_t &chanMask, int &flags, long long &timeNs, const long) override {
-    chanMask = 0;
-    flags = 0;
-    timeNs = 0;
-    if (!is_tx(stream))
-      return SOAPY_SDR_NOT_SUPPORTED;
-    const uint32_t end = std::exchange(_tx_status, 0);
-    if (!end)
-      return SOAPY_SDR_TIMEOUT;
-    chanMask = 1;
-    flags = SOAPY_SDR_END_BURST;
-    return end == 1 ? 0 : end == 4 ? SOAPY_SDR_UNDERFLOW : SOAPY_SDR_STREAM_ERROR;
+      if (r)
+        break;
+    }
+    _tx_active = false; // until the client activates it again
+    return SOAPY_SDR_STREAM_ERROR;
   }
   // Hands out what the current bank has left, then whole banks already waiting (no more waiting).
   int readStream(SoapySDR::Stream *stream, void *const *buffs, const size_t numElems, int &flags, long long &timeNs,
@@ -483,7 +497,7 @@ public:
   }
   bool getGainMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX && _rx.settings().agc; }
   void setGain(const int dir, const size_t, const double value) override {
-    if (dir != SOAPY_SDR_RX) { // (for the next burst)
+    if (dir != SOAPY_SDR_RX) { // (from the next start of the transmitter)
       _tx_gain = std::fmin(std::fmax(value, 0.0), _caps.tx_gain_max); // (NaN: 0)
       return;
     }
@@ -608,23 +622,18 @@ public:
 private:
   bool mt() const { return _caps.pid == kPidMt7922; }
   bool is_tx(SoapySDR::Stream *s) const { return _tx && s == reinterpret_cast<SoapySDR::Stream *>(_tx.get()); }
-  // Sends what writeStream collected; 0, or a SOAPY_SDR error
-  int send_burst() {
-    const std::vector<int16_t> iq = std::exchange(_burst, {});
-    if (_active) {
-      SoapySDR::log(SOAPY_SDR_ERROR, "wsdr: deactivate the RX stream before transmitting");
-      return SOAPY_SDR_STREAM_ERROR;
-    }
-    try {
-      const TxResult r = _rx.send(iq.data(), iq.size() / 2, _tx_rate, _tx_gain);
-      _tx_status = r.end;
-      SoapySDR::logf(r.end == 1 ? SOAPY_SDR_INFO : SOAPY_SDR_WARNING, "wsdr: sent %u of %zu samples in %.3f s%s", r.played, iq.size() / 2,
-                     r.elapsed_us / 1e6, r.end == 1 ? "" : r.end == 2 ? " (stopped)" : r.end == 3 ? " (time limit)" : " (the host fed too slowly)");
+  // The transmitter off, after what is left: 0, SOAPY_SDR_UNDERFLOW if samples were lost, or SOAPY_SDR_STREAM_ERROR.
+  // With _txm held.
+  int tx_off() {
+    if (!std::exchange(_tx_on, false))
       return 0;
-    } catch (const std::exception &e) {
-      SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", e.what());
-      return SOAPY_SDR_STREAM_ERROR;
-    }
+    const TxResult r = _rx.tx_stop();
+    const bool lost = r.samples < _tx_written || r.end == 4 || r.end == 7, failed = r.end != 1 && r.end != 4 && r.end != 6 && r.end != 7;
+    SoapySDR::logf(lost || failed ? SOAPY_SDR_WARNING : SOAPY_SDR_INFO, "wsdr: transmitted %llu of %llu samples, %u gaps%s",
+                   static_cast<unsigned long long>(r.samples), static_cast<unsigned long long>(_tx_written), r.gaps,
+                   r.end == 1 ? "" : r.end == 4 ? "; the PC fed it too slowly" : r.end == 6 ? "; nothing written for 10 s"
+                   : r.end == 7 ? "; the transmitter went off" : r.end == 0 ? "; the card failed and may still transmit: run sdr-down.sh" : "; cut off");
+    return failed ? SOAPY_SDR_STREAM_ERROR : lost ? SOAPY_SDR_UNDERFLOW : 0;
   }
   const char *link() const { return mt() ? "PCIe" : _caps.superspeed ? "USB 3" : "USB 2"; }
   size_t nch() const { return static_cast<size_t>(_caps.paths); } // A and B (8812BU: LA dma_type 4)
@@ -663,12 +672,14 @@ private:
   std::atomic<bool> _dc_remove{true};
   std::mutex _streamm;
   std::unique_ptr<WsdrStream> _stream;
-  std::unique_ptr<WsdrStream> _tx; // the TX stream; _burst: what it has collected, int16 I, Q
-  std::vector<int16_t> _burst;
+  std::unique_ptr<WsdrStream> _tx; // the TX stream
   double _tx_rate = 5e6;
   double _tx_gain = 0;
-  bool _tx_refused = false; // the burst being written is over the limit
-  uint32_t _tx_status = 0; // readStreamStatus: TxResult::end of a burst not told yet
+  std::mutex _txm;                 // the TX stream's state, from here on
+  std::atomic<bool> _tx_active{false};
+  bool _tx_on = false;             // the transmitter is on (from the first writeStream)
+  uint64_t _tx_written = 0;        // since it went on
+  std::vector<int16_t> _tx_iq;     // CF32 converted
   std::atomic<bool> _active{false}, _reported{false};
   std::mutex _updm;      // update()
   RxSettings _warned;    // update(): the settings last warned about

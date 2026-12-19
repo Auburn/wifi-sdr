@@ -1,0 +1,38 @@
+20:41:04 ok   one TX channel
+[INFO] wsdr: transmitted 24969216 of 24969216 samples, 0 gaps
+20:41:09 ok   continuous 5 s CS16 5000000/s 5.02 s, tx stream stopped (end 1): 24969216 samples, 0 gaps, 533 late, ring low 20477
+[INFO] wsdr: transmitted 24969216 of 24969216 samples, 0 gaps
+20:41:14 ok   continuous 5 s CF32 5000000/s 5.01 s, tx stream stopped (end 1): 24969216 samples, 0 gaps, 522 late, ring low 20477
+[INFO] wsdr: transmitted 4980736 of 4980736 samples, 0 gaps
+20:41:19 ok   continuous 5 s CS16 1000000/s 5.02 s, tx stream stopped (end 1): 4980736 samples, 0 gaps, 0 late, ring low 20477
+[INFO] wsdr: transmitted 4980736 of 4980736 samples, 0 gaps
+20:41:24 ok   continuous 5 s CF32 1000000/s 5.02 s, tx stream stopped (end 1): 4980736 samples, 0 gaps, 0 late, ring low 20477
+[INFO] wsdr: transmitted 1248213 of 1248213 samples, 59 gaps
+20:41:26 ok   60 packets with END_BURST tx stream stopped (end 1): 1248213 samples, 59 gaps, 153 late, ring low 18429
+20:41:26 ok   activated, nothing written
+[INFO] wsdr: transmitted 65536 of 65536 samples, 0 gaps; nothing written for 10 s
+[INFO] wsdr: transmitted 65536 of 65536 samples, 0 gaps
+20:41:36 ok   10.5 s of nothing: starts again tx stream stopped (end 6): 65536 samples, 0 gaps, 1054 late, ring low 18429
+[WARNING] wsdr: transmitted 2621440 of 2621440 samples, 0 gaps; the PC fed it too slowly
+[INFO] wsdr: transmitted 1245184 of 1245184 samples, 0 gaps
+20:41:37 ok   feeder held up: UNDERFLOW once, goes on [-7, 65536] 0 tx stream stopped (end 4): 2621440 samples, 0 gaps, 75 late, ring low 0
+[INFO] wsdr: transmitted 1638400 of 1638400 samples, 0 gaps
+20:41:41 ok   deactivated from another thread, stays off
+[INFO] wsdr: transmitted 1638400 of 1638400 samples, 0 gaps
+20:41:45 ok   deactivated from another thread, stays off
+[INFO] wsdr: transmitted 1638400 of 1638400 samples, 0 gaps
+20:41:49 ok   deactivated from another thread, stays off
+[INFO] wsdr: transmitted 1638400 of 1638400 samples, 0 gaps
+20:41:53 ok   deactivated from another thread, stays off
+[INFO] wsdr: transmitted 1638400 of 1638400 samples, 0 gaps
+20:41:57 ok   deactivated from another thread, stays off
+[ERROR] wsdr: deactivate the TX stream before receiving
+20:41:57 ok   RX refused while TX is active -2
+[ERROR] wsdr: deactivate the RX stream before transmitting
+20:41:58 ok   receives after that, TX refused meanwhile 40001536 -2
+[INFO] wsdr: transmitted 65536 of 65536 samples, 0 gaps
+20:41:58 ok   closed without deactivate, RX works 0
+20:42:08 ok   GNU Radio soapy.sink, 10 s 
+flowgraph 10.05 s [INFO] wsdr: MT7922 on PCIe, sample rates up to 80.0 MS/s
+[INFO] wsdr: transmitted 50000000 of 50000000 samples, 0 gaps tx stream stopped (end 1): 50000000 samples, 0 gaps, 1040 late, ring low 20477
+all pass

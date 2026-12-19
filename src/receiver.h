@@ -81,18 +81,17 @@ struct RxCaps {
   int max_rate_sel = 5;     // slowest rate (MT7922: 1)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
-  bool tx = false;          // Receiver::send works (MT7922 whose module was loaded with transmit allowed)
+  bool tx = false;          // Receiver::tx_start works (MT7922 whose module was loaded with transmit allowed)
   double tx_gain_max = 0;   // its gain_db goes from 0 to this
 };
 
-// What a transmit burst did (Receiver::send)
+// What a transmit stream did (Receiver::tx_stop)
 struct TxResult {
-  uint32_t played = 0;     // samples sent
-  uint32_t elapsed_us = 0;
-  uint32_t end = 0;        // 1 all sent, 2 stopped by a signal, 3 time limit, 4 the host fed too slowly
-  uint32_t late = 0;       // samples more than 125 ns late
-  uint32_t ring_low = 0;   // fewest samples left in the card's buffer (of 24576) while more were to come
-  uint32_t restarts = 0;   // times the transmitter had not come on and was started again
+  uint64_t samples = 0;    // sent
+  uint32_t end = 0;        // 1 all sent, 2 cut off, 3 the card fell behind, 4 the host fed too slowly, 6 nothing written for
+                           // 10 s, 7 the transmitter went off by itself, 0 the card failed: it may
+                           // still transmit (mt7921_sdr_ioctl.h)
+  uint32_t gaps = 0;       // times silence went out between two samples written
 };
 
 enum class RxState { Closed, Opening, Starting, Streaming, Lost, Error };
@@ -248,14 +247,17 @@ public:
   bool is_open() const { return _open; }
   RxCaps caps() const { return _caps; }
 
-  // Sends one burst of interleaved int16 I, Q (n samples) and returns when the transmitter is off again. MT7922 only, and only
-  // if RxCaps::tx: its module holds it to kTxHz and kTxMaxS, for tests the owner has approved. gain_db: 0 (the lowest power) to
-  // RxCaps::tx_gain_max, clamped; measured with samples up to 1/4 of full scale. Not while streaming (stop() first). Runs on
-  // the caller's thread, so a signal there ends it early. Throws std::invalid_argument for a rate or length out of range,
-  // std::runtime_error when the burst could not be sent.
-  // A stream started right after a burst begins 0.3 s after it (the module waits: the samples are disturbed before that).
-  TxResult send(const int16_t *iq, size_t n, double rate, double gain_db = 0);
-  static constexpr double kTxHz = 5805e6, kTxMaxS = 8, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;
+  // Transmit stream, MT7922 only, and only if RxCaps::tx: its module holds it to kTxHz, for tests the owner has approved. Not
+  // while receiving (stop() first). Between tx_start and tx_stop the transmitter is on: what tx_write gets goes out as it comes,
+  // up to 57 ms later at 5 MS/s, and silence while there is nothing. gain_db: 0 (the lowest power) to RxCaps::tx_gain_max, clamped;
+  // measured with samples up to 1/4 of full scale. tx_start throws std::invalid_argument for a rate out of range,
+  // std::runtime_error when it can't transmit.
+  void tx_start(double rate, double gain_db = 0);
+  // Interleaved int16 I, Q, n samples: how many were taken (at most 131072), 0 after timeout_us, or -1: the stream has ended by
+  // itself and the transmitter is off; tx_stop() tells why, then tx_start() again.
+  long tx_write(const int16_t *iq, size_t n, long timeout_us);
+  TxResult tx_stop(); // sends what is left first. A receive stream right after it begins 0.3 s later (the module waits)
+  static constexpr double kTxHz = 5805e6, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;
 
   void start(BankSink sink); // worker thread; no-op if running (after Lost/Error: a new worker)
   void stop();               // joins the worker
