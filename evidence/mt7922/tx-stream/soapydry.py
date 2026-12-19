@@ -1,7 +1,7 @@
 # wifi-sdr evidence: the Soapy transmit stream on the MT7922 with nothing on air. SDR mode up with SDR_TX=1, then debugfs tx_dry=Y (checked before every step).
-#   sudo SOAPY_SDR_PLUGIN_PATH=build-soapy python3 soapydry.py WIFI_SDR_DIR
+#   sudo SOAPY_SDR_PLUGIN_PATH=build-soapy python3 soapydry.py
 import os, subprocess, sys, time, numpy as np
-D='/sys/kernel/debug/mt7921_sdr/tx_dry'; W=sys.argv[1]; sys.path.insert(0,W)
+D='/sys/kernel/debug/mt7921_sdr/tx_dry'
 def dry():
     if open(D).read().strip()!='Y': sys.exit('NOT DRY, stopping')
 open(D,'w').write('Y'); dry()

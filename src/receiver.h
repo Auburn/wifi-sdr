@@ -87,7 +87,7 @@ struct RxCaps {
 
 // What a transmit stream did (Receiver::tx_stop)
 struct TxResult {
-  uint64_t samples = 0;    // sent
+  uint64_t samples = 0;    // passed on to the card (after end 3, 4 or 7 its last 24576 may not have gone out)
   uint32_t end = 0;        // 1 all sent, 2 cut off, 3 the card fell behind, 4 the host fed too slowly, 6 nothing written for
                            // 10 s, 7 the transmitter went off by itself, 0 the card failed: it may
                            // still transmit (mt7921_sdr_ioctl.h)

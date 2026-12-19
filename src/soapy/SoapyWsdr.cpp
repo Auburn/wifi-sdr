@@ -34,7 +34,7 @@
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
 //                with silence whenever nothing is written, until deactivateStream, which sends what is left first
 //                (SOAPY_SDR_END_BURST changes nothing), or until nothing was written for 10 s. SOAPY_SDR_UNDERFLOW from
-//                writeStream: samples written before were lost, this call's weren't taken, the next one starts again.
+//                writeStream: samples written before may be lost, this call's weren't taken, the next one starts again.
 //                Rate and gain count from the next start. Not while the RX stream is active.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
@@ -365,7 +365,7 @@ public:
       usleep(static_cast<useconds_t>(std::clamp(timeoutUs, 0L, 100000L))); // (a client may go on calling after an error)
       return SOAPY_SDR_STREAM_ERROR;
     }
-    const size_t n = std::min(numElems, size_t{65536});
+    const size_t n = std::min(numElems, size_t{131072}); // (what the driver keeps free of silence)
     if (!n)
       return 0;
     const auto *iq = static_cast<const int16_t *>(buffs[0]);
@@ -622,14 +622,14 @@ public:
 private:
   bool mt() const { return _caps.pid == kPidMt7922; }
   bool is_tx(SoapySDR::Stream *s) const { return _tx && s == reinterpret_cast<SoapySDR::Stream *>(_tx.get()); }
-  // The transmitter off, after what is left: 0, SOAPY_SDR_UNDERFLOW if samples were lost, or SOAPY_SDR_STREAM_ERROR.
+  // The transmitter off, after what is left: 0, SOAPY_SDR_UNDERFLOW if samples may be lost, or SOAPY_SDR_STREAM_ERROR.
   // With _txm held.
   int tx_off() {
     if (!std::exchange(_tx_on, false))
       return 0;
     const TxResult r = _rx.tx_stop();
     const bool lost = r.samples < _tx_written || r.end == 4 || r.end == 7, failed = r.end != 1 && r.end != 4 && r.end != 6 && r.end != 7;
-    SoapySDR::logf(lost || failed ? SOAPY_SDR_WARNING : SOAPY_SDR_INFO, "wsdr: transmitted %llu of %llu samples, %u gaps%s",
+    SoapySDR::logf(lost || failed ? SOAPY_SDR_WARNING : SOAPY_SDR_INFO, "wsdr: %llu of %llu samples passed to the card, %u gaps%s",
                    static_cast<unsigned long long>(r.samples), static_cast<unsigned long long>(_tx_written), r.gaps,
                    r.end == 1 ? "" : r.end == 4 ? "; the PC fed it too slowly" : r.end == 6 ? "; nothing written for 10 s"
                    : r.end == 7 ? "; the transmitter went off" : r.end == 0 ? "; the card failed and may still transmit: run sdr-down.sh" : "; cut off");

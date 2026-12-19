@@ -537,4 +537,6 @@ loss is reported and the stream restarts once.
 - `Receiver::tx_start`, `tx_write` and `tx_stop` replace `Receiver::send`, and the Soapy module's TX channel passes samples on as they come instead of collecting a burst of at
   most 8 s: continuous signals, or packets with silence between them. Needs mt-wifi-sdr's `MT7921_SDR_TX_START`.
 - Checked on the card with nothing on air (`evidence/mt7922/tx-stream/`): 5 s at 1 and 5 MS/s as CS16 and CF32, 60 packets with silence only between them, a new start after 10 s of
-  nothing and after a held-up feeder, deactivate from another thread, RX and TX in turns, 10 s from GNU Radio's `soapy.sink`: every sample sent, no gaps. Through SoapySDR not on air yet.
+  nothing and after a held-up feeder, deactivate from another thread, RX and TX in turns, 10 s from GNU Radio's `soapy.sink`: every sample
+  reached the card (but for the held-up feeder), no gaps inside a signal. 108 packets of 20,000 to 130,000 samples from GNU Radio (`pdu_to_tagged_stream`): silence only between them.
+  Through SoapySDR not on air yet.

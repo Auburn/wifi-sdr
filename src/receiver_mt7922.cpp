@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Receiver on a MediaTek MT7922 (PCIe) in SDR mode: the mt-wifi-sdr kernel module's /dev/mt7921_sdr
-// (github.com/snokvist/mt-wifi-sdr, private; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
+// (github.com/snokvist/mt-wifi-sdr; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
 // that repo's tools/sdr-up.sh, which takes the host's Wi-Fi and Bluetooth off the card until sdr-down.sh:
 // nothing here loads or unloads it.
 //
@@ -163,7 +163,7 @@ void Receiver::tx_start(double rate, double gain_db) {
 
 long Receiver::tx_write(const int16_t *iq, size_t n, long timeout_us) {
   pollfd p{_mt_fd, POLLOUT, 0}; // (a write of 131072 samples doesn't wait after POLLOUT)
-  if (::poll(&p, 1, static_cast<int>(std::clamp((timeout_us + 999) / 1000, 0L, 1000000L))) <= 0)
+  if (::poll(&p, 1, static_cast<int>((std::clamp(timeout_us, 0L, 1000000000L) + 999) / 1000)) <= 0)
     return 0;
   const ssize_t w = ::write(_mt_fd, iq, std::min(n, size_t{131072}) * 4);
   return w >= 0 ? static_cast<long>(w / 4) : errno == EINTR ? 0 : -1;
