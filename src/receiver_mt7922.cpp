@@ -438,8 +438,9 @@ void Receiver::mt_worker() {
               std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
         break;
       }
-      // gapped: when this read's end arrived (what has arrived, was not dropped and still waits came after it)
-      const double arrival = utc_now() - std::max(static_cast<double>(info.bytes) - static_cast<double>(info.drops + got), 0.) / kMtGappedBps;
+      const double arrival = utc_now();
+      // gapped: bytes that arrived after this read's (not dropped, still waiting)
+      const double waiting = std::max(static_cast<double>(info.bytes) - static_cast<double>(info.drops + got), 0.);
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
@@ -461,10 +462,10 @@ void Receiver::mt_worker() {
           fill = 0;
           if (!gapped) {
             meta.t_utc = cc.stamp(utc_now(), 0, 0);
-          } else { // a bank follows the one before; a piece's first by its arrival (what the read brought after it came later)
+          } else { // a bank follows the one before; a piece's first by its arrival (what came after it took its time too)
             meta.t_utc += bank_s;
             if (fresh)
-              meta.t_utc = std::max(meta.t_utc, cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0));
+              meta.t_utc = std::max(meta.t_utc, cc.stamp(arrival, (waiting + 4. * static_cast<double>(words - 1 - i)) / kMtGappedBps * 1e6, 0));
             fresh = false;
           }
           if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
