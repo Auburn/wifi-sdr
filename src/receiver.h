@@ -252,7 +252,9 @@ public:
   // up to 57 ms later at 5 MS/s, and silence while there is nothing. gain_db: 0 (the lowest power) to RxCaps::tx_gain_max, clamped;
   // measured with samples up to 1/4 of full scale. tx_start throws std::invalid_argument for a rate out of range,
   // std::runtime_error when it can't transmit.
-  void tx_start(double rate, double gain_db = 0);
+  // ahead: for a short delay, how many samples may still wait when tx_write takes the next ones, 2048 to 262144 (no limit;
+  // a module without MT7921_SDR_TX_AHEAD takes only that).
+  void tx_start(double rate, double gain_db = 0, uint32_t ahead = 262144);
   // Interleaved int16 I, Q, n samples: how many were taken (at most 131072), 0 after timeout_us, or -1: the stream has ended by
   // itself and the transmitter is off, unless the card failed; tx_stop() tells why, then tx_start() again.
   long tx_write(const int16_t *iq, size_t n, long timeout_us);
