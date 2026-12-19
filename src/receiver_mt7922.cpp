@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
@@ -59,6 +60,9 @@ constexpr double kLpfStepDb = 1.9;
 constexpr int kLpfMax = 8;
 constexpr double kMtGainMax = 26.1 + kLpfMax * kLpfStepDb;
 constexpr double kMtGappedBps = 371e6; // what arrives at 160 MS/s, bytes/s (a piece of 335872 every 0.905 ms, measured)
+// Transmit gain over the lowest power: 80 even steps, measured (mt-wifi-sdr evidence/2026-12-18-tx/results.txt 116, 117)
+constexpr double kTxGainMax = 9.5;
+constexpr int kTxGainSteps = 80;
 
 struct MtGain {
   int lna, lpf;
@@ -128,6 +132,8 @@ void Receiver::mt_open() {
   _caps.gain_max = kMtGainMax;
   std::ifstream tx("/sys/module/mt7921e/parameters/sdr_tx");
   _caps.tx = tx.get() == 'Y';
+  const uint32_t lowest = 0;
+  _caps.tx_gain_max = _caps.tx && ::ioctl(fd, MT7921_SDR_TX_GAIN, &lowest) == 0 ? kTxGainMax : 0; // (an older module: no gain)
   _hw_channel = 0;
   _gen = gen_max(); // (the first run is numbered above every earlier one)
   _open = true;
@@ -139,7 +145,7 @@ void Receiver::mt_open() {
   _st.state = RxState::Closed;
 }
 
-TxResult Receiver::send(const int16_t *iq, size_t n, double rate) {
+TxResult Receiver::send(const int16_t *iq, size_t n, double rate, double gain_db) {
   if (!(rate >= kTxMinRate && rate <= kTxMaxRate) || n == 0 || static_cast<double>(n) > kTxMaxS * rate)
     throw std::invalid_argument("send: 50 kS/s to 5.85 MS/s and at most 8 s");
   if (_mt_fd < 0 || !_caps.tx)
@@ -147,11 +153,14 @@ TxResult Receiver::send(const int16_t *iq, size_t n, double rate) {
   if (_active)
     throw std::runtime_error("send: stop the receive stream first");
   const uint64_t hz = static_cast<uint64_t>(kTxHz);
+  // (fmin / fmax: NaN is 0)
+  const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
   mt7921_sdr_tx t{};
   t.samples = reinterpret_cast<uintptr_t>(iq);
   t.count = static_cast<uint32_t>(n);
   t.rate = static_cast<uint32_t>(std::lround(rate));
-  if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (::ioctl(_mt_fd, MT7921_SDR_TX, &t) != 0 && errno != EINTR))
+  if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (_caps.tx_gain_max > 0 && ::ioctl(_mt_fd, MT7921_SDR_TX_GAIN, &gain) != 0) ||
+      (::ioctl(_mt_fd, MT7921_SDR_TX, &t) != 0 && errno != EINTR))
     throw std::runtime_error(std::string("send: ") + std::strerror(errno));
   return {t.played, t.elapsed_us, t.end, t.late, t.ring_low, t.restarts};
 }

@@ -93,7 +93,7 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
 
 The Realtek chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`). The MT7922 can send bursts of any I/Q
 (`Receiver::send`, and a TX channel in the Soapy module; `tools/soapy_tx.py`): 50 kS/s to 5.85 MS/s, at most 8 s each, and its
-kernel module allows only 5805 MHz at the lowest power, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
+kernel module allows only 5805 MHz, from the lowest power (the default) to 9.5 dB above it, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
 
 ## Front ends
 

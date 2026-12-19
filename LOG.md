@@ -526,3 +526,7 @@ most). A reader paused for 0.1 s, nothing lost: the pieces' stamps stayed within
 A retune throws away everything that waits (a short read only means a break there): 2412 and 2484 MHz in turn, none of the first
 760 banks at 2484 held a signal of the 2.4 GHz band 20 MHz or more over the centre, 60 % did at 2412. A reader stopped for 0.6 s: the
 loss is reported and the stream restarts once.
+
+## 2026-12-19 — MT7922: transmit gain
+- `Receiver::send` takes `gain_db`, and the Soapy module has a TX gain element "TX": 0 (the default, the lowest power) to 9.5 dB, if the module has
+  `MT7921_SDR_TX_GAIN` (mt-wifi-sdr b08c789). Checked with three bursts at 5 and 9.5 dB through SoapySDR: within 0.6 dB, signal quality as before.
