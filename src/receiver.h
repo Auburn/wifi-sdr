@@ -254,7 +254,7 @@ public:
   // std::runtime_error when it can't transmit.
   void tx_start(double rate, double gain_db = 0);
   // Interleaved int16 I, Q, n samples: how many were taken (at most 131072), 0 after timeout_us, or -1: the stream has ended by
-  // itself and the transmitter is off; tx_stop() tells why, then tx_start() again.
+  // itself and the transmitter is off, unless the card failed; tx_stop() tells why, then tx_start() again.
   long tx_write(const int16_t *iq, size_t n, long timeout_us);
   TxResult tx_stop(); // sends what is left first. A receive stream right after it begins 0.3 s later (the module waits)
   static constexpr double kTxHz = 5805e6, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;

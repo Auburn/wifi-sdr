@@ -538,5 +538,8 @@ loss is reported and the stream restarts once.
   most 8 s: continuous signals, or packets with silence between them. Needs mt-wifi-sdr's `MT7921_SDR_TX_START`.
 - Checked on the card with nothing on air (`evidence/mt7922/tx-stream/`): 5 s at 1 and 5 MS/s as CS16 and CF32, 60 packets with silence only between them, a new start after 10 s of
   nothing and after a held-up feeder, deactivate from another thread, RX and TX in turns, 10 s from GNU Radio's `soapy.sink`: every sample
-  reached the card (but for the held-up feeder), no gaps inside a signal. 108 packets of 20,000 to 130,000 samples from GNU Radio (`pdu_to_tagged_stream`, `rehearsal.txt`): silence only between them.
-  Through SoapySDR not on air yet.
+  reached the card (but for the held-up feeder), no gaps inside a signal. 108 packets of 20,000 to 130,000 samples from GNU Radio (`pdu_to_tagged_stream` with an output buffer of 262,144, `rehearsal.txt`): silence only between them.
+- Too many samples (`overload.py`): writeStream waits or returns SOAPY_SDR_TIMEOUT, nothing is lost, packets go out without a pause. GNU Radio 3.10's `pdu_to_tagged_stream` gets stuck for
+  long once its output buffer was full: `set_blkd_input_timer_value(1)`.
+- On air, 22 s (`onair.txt`): 221 packets (1527 frames) from SoapySDR and GNU Radio, none lost, no wrong QPSK bit, no break inside a packet; 10 s continuous from GNU Radio without a dip.
+  From the write to the air 4 ms (median; 20 ms for the first packet), from GNU Radio's message 50 ms (21 to 79).

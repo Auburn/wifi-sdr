@@ -34,7 +34,9 @@
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
 //                with silence whenever nothing is written, until deactivateStream, which sends what is left first
 //                (SOAPY_SDR_END_BURST changes nothing), or until nothing was written for 10 s. SOAPY_SDR_UNDERFLOW from
-//                writeStream: samples written before may be lost, this call's weren't taken, the next one starts again.
+//                writeStream: samples written before may be lost, this call's weren't taken, the next one starts again;
+//                after SOAPY_SDR_STREAM_ERROR activate it again. A packet of up to 131072 samples written in one call (in
+//                GNU Radio: from an output buffer that holds it) has no silence inside.
 //                Rate and gain count from the next start. Not while the RX stream is active.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
@@ -305,7 +307,7 @@ public:
     std::lock_guard<std::mutex> l(_streamm);
     _stream.reset();
   }
-  size_t getStreamMTU(SoapySDR::Stream *) const override { return Stream8822b::kBankSamples; }
+  size_t getStreamMTU(SoapySDR::Stream *s) const override { return is_tx(s) ? 131072 : Stream8822b::kBankSamples; }
   int activateStream(SoapySDR::Stream *stream, const int flags, const long long, const size_t) override {
     if (flags)
       return SOAPY_SDR_NOT_SUPPORTED;

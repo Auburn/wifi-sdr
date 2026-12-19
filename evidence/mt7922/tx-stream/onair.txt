@@ -1,0 +1,42 @@
+# On air through this module and GNU Radio, 5805 MHz, lowest power, about 22 s (owner-approved 2026-12-19): mt-wifi-sdr evidence/2026-12-19-tx-stream/txair.py with SOAPY=1, received by an 8812BU
+21:14:28    quiet after nothing: -60.9 dBFS, strongest line -87.6
+21:14:28 CPUs [0, 6, 2, 8]
+[INFO] wsdr: MT7922 on PCIe, sample rates up to 80.0 MS/s
+[INFO] wsdr: 10000000 of 10000000 samples passed to the card, 0 gaps
+21:14:31 single burst, 2 s: 2.026 s, {'end': 1, 'samples': 10000000, 'gaps': 0, 'late': 219, 'ring_low': 20477, 'errno': 0}
+21:14:32    quiet after single burst, 2 s: -60.9 dBFS, strongest line -87.5
+[INFO] wsdr: 7250000 of 7250000 samples passed to the card, 112 gaps
+21:14:37 113 packets in 5 s: 5.032 s, {'end': 1, 'samples': 7250000, 'gaps': 112, 'late': 536, 'ring_low': 18429, 'errno': 0}
+21:14:38    quiet after 113 packets in 5 s: -61.0 dBFS, strongest line -87.8
+21:14:48 continuous, GNU Radio, 10 s: 10.024 s, {'end': 1, 'samples': 50000000, 'gaps': 0, 'late': 1065, 'ring_low': 20477, 'errno': 0}
+21:14:50    quiet after continuous, GNU Radio, 10 s: -61.0 dBFS, strongest line -88.1
+21:14:55 108 packets, GNU Radio, 5 s: 5.019 s, {'end': 1, 'samples': 8020000, 'gaps': 107, 'late': 518, 'ring_low': 18429, 'errno': 0}
+21:14:56    quiet after 108 packets, GNU Radio, 5 s: -60.9 dBFS, strongest line -87.7
+21:14:56    107 gaps for 108 packets, 8020000 of 8020000 samples
+rc 0
+== txair.py eval
+recording: 34.0 s, 0 breaks, 0 flagged banks
+quiet after nothing: -60.9 dBFS, strongest line -87.6
+single burst, 2 s: level 50.5 dB, on for 2.0001 s; 0 short dips; longer ones (s, ms): []
+quiet after single burst, 2 s: -60.9 dBFS, strongest line -87.5
+113 packets in 5 s: level 50.1 dB, on for 4.9513 s; 0 short dips
+quiet after 113 packets in 5 s: -61.0 dBFS, strongest line -87.8
+continuous, GNU Radio, 10 s: level 49.7 dB, on for 10.0006 s; 0 short dips; longer ones (s, ms): []
+quiet after continuous, GNU Radio, 10 s: -61.0 dBFS, strongest line -88.1
+108 packets, GNU Radio, 5 s: level 49.6 dB, on for 4.9707 s; 0 short dips
+quiet after 108 packets, GNU Radio, 5 s: -60.9 dBFS, strongest line -87.7
+carrier from +17.2 to +22.2 kHz
+packets: carrier +23 kHz, 725 frames in 113 packets: 0 not received, 0 breaks inside a packet, 0 wrong QPSK bits, 0 frames left over; silence between packets 12.3-49.8 ms
+in the gaps: -48.0 dBFS, strongest line -48.8
+from write() to the air: [ 3.8  4.1 20.1] ms (host clocks, +-1 ms)
+carrier from +17.6 to +20.6 kHz
+packets: carrier +23 kHz, 802 frames in 108 packets: 0 not received, 0 breaks inside a packet, 0 wrong QPSK bits, 0 frames left over; silence between packets 3.1-53.2 ms
+in the gaps: -49.3 dBFS, strongest line -50.2
+from write() to the air: [20.7 49.6 78.9] ms (host clocks, +-1 ms)
+== bench.py eval
+bench single burst: 979 of 980 frames; SNR 22.6 dB (5-95 %: 19.2-24.5); bit errors 4: 0, 16: 1.8e-04, 64: 7.2e-03, 256: 3.6e-02; frames without one 100/51/0/0 %; 10.0 Mbit/s raw at < 3.8e-3
+     carrier +20.2 kHz; over the 65536-sample re-arm cycle: SNR 21.4 dB typical, 0 samples 6 dB worse; error by frequency, low to high (dB): -0.3 -0.2 -0.4 -0.2 +1.6 -0.5 -0.1 -0.3
+bench continuous, GNU Radio, 10 s  0-5 s: 2479 of 2480 frames; SNR 22.9 dB (5-95 %: 19.2-24.6); bit errors 4: 0, 16: 1.8e-04, 64: 7.1e-03, 256: 3.5e-02; frames without one 100/54/0/0 %; 10.0 Mbit/s raw at < 3.8e-3
+     carrier +17.2 kHz; over the 65536-sample re-arm cycle: SNR 21.4 dB typical, 0 samples 6 dB worse; error by frequency, low to high (dB): -0.3 -0.1 -0.4 -0.2 +1.4 -0.4 -0.1 -0.3
+bench continuous, GNU Radio, 10 s  5-10 s: 2479 of 2480 frames; SNR 22.9 dB (5-95 %: 19.2-24.6); bit errors 4: 0, 16: 1.8e-04, 64: 7.2e-03, 256: 3.5e-02; frames without one 100/52/0/0 %; 10.0 Mbit/s raw at < 3.8e-3
+     carrier +18.7 kHz; over the 65536-sample re-arm cycle: SNR 21.4 dB typical, 0 samples 6 dB worse; error by frequency, low to high (dB): -0.3 -0.1 -0.4 -0.2 +1.4 -0.4 -0.0 -0.2
