@@ -438,8 +438,8 @@ void Receiver::mt_worker() {
               std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
         break;
       }
-      // gapped: when this read's end arrived (what has arrived and still waits came after it)
-      const double arrival = utc_now() - std::max(static_cast<double>(info.bytes) - static_cast<double>(got), 0.) / kMtGappedBps;
+      // gapped: when this read's end arrived (what has arrived, was not dropped and still waits came after it)
+      const double arrival = utc_now() - std::max(static_cast<double>(info.bytes) - static_cast<double>(info.drops + got), 0.) / kMtGappedBps;
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
