@@ -508,3 +508,7 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 - Two gain settings shared 7.6 dB, so a change from about 7 to 8 dB still did nothing. The next LNA step now begins half an LPF step below it, and no
   two settings give the same value. Found in wsdr-studio's review.
 - The module now starts a stream 0.3 s after a burst at the earliest, because the samples are disturbed before that.
+
+## 2026-12-19 — MT7922: breaks marked in the driver
+- `mt7921_sdr_ioctl.h` from mt-wifi-sdr: new `MT7921_SDR_BREAKS`, and `read()` stops at a break. Needed for 160 MS/s, where the card sends pieces of 83968
+  samples with gaps between them. Nothing here uses it yet; 40 and 80 MS/s are unchanged.
