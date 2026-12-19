@@ -519,3 +519,7 @@ one piece only: 56.8 % of the time in whole banks, 10 s at 5250 MHz without a re
 link on the air: its chirps run on over the block boundaries inside every bank, and jump in 77 % of every tenth "bank" taken
 half a bank later. At 6185 MHz the noise within +-15 MHz of the centre is 6-7 dB over the rest (flat at 40 and 80 MS/s, not
 seen at 5250 MHz). An 8812BU runs as before at 40 MS/s and gapped 80 MS/s, and refuses -1.
+A piece arrives more slowly than it was captured, so only its first bank is stamped by arrival and the others follow at 51.2 us.
+A retune throws away everything that waits (a short read only means a break there): 2412 and 2484 MHz in turn, none of the first
+760 banks at 2484 held a signal of the 2.4 GHz band 20 MHz or more over the centre, 60 % did at 2412. A reader stopped for 0.6 s: the
+loss is reported and the stream restarts once.
