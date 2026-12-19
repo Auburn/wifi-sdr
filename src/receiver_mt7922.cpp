@@ -9,7 +9,9 @@
 // words are 14-bit with bits 1:0 always zero, so the 12-bit fields lose nothing; full scale is the same.
 //   rate_sel 1: 40 MS/s, both chains (CHAIN 2: the dual tap, before the digital gain).
 //   rate_sel 0: 80 MS/s, chain 0 only (paths 1; tap 4 at digital gain 0, the dual tap's level).
-// No slower rates (max_rate_sel 1): the card streams 40 and 80 MS/s only, and nothing decimates here yet.
+//   rate_sel -1: 160 MS/s, chain 0 only, gapped: PCIe 2.0 x1 carries a little over half of it, in contiguous pieces
+//   of about 0.5 ms. A bank is made from one piece only (MT7921_SDR_BREAKS; a module without it: no 160 MS/s).
+// No slower rates (max_rate_sel 1): the card has none, and nothing decimates here yet.
 // The hardware centre is the 8812BU's for the same settings (channel_for / centre_of, the 5 MHz raster), so
 // shift_hz, reach and offset tuning mean what they mean on an 8812BU; it must also lie in one of the card's
 // bands (2390-2500, 5150-5850, 5925-6440 MHz), else the run is an Error until the settings change.
@@ -117,7 +119,8 @@ void Receiver::mt_open() {
   _caps.chip = "MT7922";
   _caps.min_rate_sel = 0;
   _caps.max_rate_sel = 1;
-  _caps.gapped_min_rate_sel = 6;
+  uint32_t piece;
+  _caps.gapped_min_rate_sel = ::ioctl(fd, MT7921_SDR_BREAKS, &piece) == 0 ? -1 : 6;
   _caps.paths = 2;
   _caps.mac = mt_mac();
   _caps.gain_step = kLpfStepDb;
@@ -219,7 +222,7 @@ void Receiver::mt_worker() {
   bool running = false;
   mt7921_sdr_gain run_gain{};
   int run_band = -1;
-  bool run_both = false;
+  int run_rate = 0; // rate_sel
   double run_centre = 0;
   uint64_t seq = 0;
   const auto next_step = [&](uint32_t id) { // of a dwell sweep; id: the sweep the finished step belongs to
@@ -279,8 +282,8 @@ void Receiver::mt_worker() {
     const int width = width_of(cur, false);
     const int ch = channel_for(cur.freq, width, true);
     const double centre = centre_of(ch);
-    const bool both = cur.rate_sel >= 1;
-    const double fs = both ? 40e6 : 80e6;
+    const bool both = cur.rate_sel >= 1, gapped = cur.rate_sel < _caps.min_rate_sel;
+    const double fs = rate_of(cur.rate_sel);
     const int band = mt_band(centre);
     if (band < 0) {
       if (running)
@@ -308,7 +311,7 @@ void Receiver::mt_worker() {
     const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
     const bool same_gain = gs.manual == run_gain.manual && (!gs.manual || (gs.lna == run_gain.lna && gs.lpf == run_gain.lpf));
     bool ok = true, retuned = false;
-    if (running && run_both == both && run_band == band && same_gain) {
+    if (running && run_rate == cur.rate_sel && run_band == band && same_gain) {
       // the same rate, band and gain: retune the running stream (if the centre moved at all)
       if (centre != run_centre) {
         const uint64_t hz = static_cast<uint64_t>(std::llround(centre));
@@ -319,7 +322,7 @@ void Receiver::mt_worker() {
         stop_drain();
       running = false;
       const uint32_t chain = both ? 2 : 0;
-      const mt7921_sdr_start st{both ? 40u : 80u, static_cast<uint32_t>(std::lround(centre / 1e6))};
+      const mt7921_sdr_start st{static_cast<uint32_t>(std::lround(fs / 1e6)), static_cast<uint32_t>(std::lround(centre / 1e6))};
       ok = ::ioctl(_mt_fd, MT7921_SDR_CHAIN, &chain) == 0 && ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0 &&
            ::ioctl(_mt_fd, MT7921_SDR_START, &st) == 0;
       info0 = {};
@@ -335,7 +338,7 @@ void Receiver::mt_worker() {
       continue;
     }
     running = true;
-    run_both = both;
+    run_rate = cur.rate_sel;
     run_band = band;
     run_gain = gs;
     run_centre = centre;
@@ -350,11 +353,12 @@ void Receiver::mt_worker() {
     meta.centre_hz = centre;
     meta.shift_hz = cur.freq - centre;
     meta.paths = both ? 2 : 1;
+    meta.gapped = gapped;
     meta.step = step;
     meta.pass = pass;
     meta.gain_db = cur.agc ? -1 : g.db;
     const double bank_s = static_cast<double>(kBank) / fs;
-    CaptureClock cc(bank_s, false);
+    CaptureClock cc(bank_s, gapped);
     {
       std::lock_guard<std::mutex> l(_m);
       _st.state = RxState::Streaming;
@@ -365,12 +369,13 @@ void Receiver::mt_worker() {
       _st.width = width;
       _st.centre_hz = centre;
       _st.fs = fs;
-      _st.gapped = false;
+      _st.gapped = gapped;
     }
     _hw_channel = ch;
     _hw_width = width;
     uint64_t run_banks = 0;
     size_t fill = 0;
+    uint32_t piece = 0; // gapped: the one the bank being filled is from
     bool skip_b = both && odd; // a chain 1 word whose chain 0 word went before this run: dropped
     uint32_t half = 0;         // both chains: the chain 0 word of the pair being read (odd set)
     std::string why;
@@ -411,8 +416,14 @@ void Receiver::mt_worker() {
       }
       t_data = clk::now();
       // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
+      // (gapped: losses are part of it, and only end the piece)
       mt7921_sdr_info info{};
-      if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
+      if (gapped) {
+        uint32_t now = 0;
+        if (::ioctl(_mt_fd, MT7921_SDR_BREAKS, &now) != 0 || now != piece)
+          fill = 0;
+        piece = now;
+      } else if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
           (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
         why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
               std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
@@ -438,7 +449,8 @@ void Receiver::mt_worker() {
         }
         if (fill == kBank) {
           fill = 0;
-          meta.t_utc = cc.stamp(utc_now(), 0, 0);
+          // (a gapped bank keeps its raw stamp: what this read brought after it came later)
+          meta.t_utc = cc.stamp(utc_now(), gapped ? static_cast<double>(words - 1 - i) / fs * 1e6 : 0, 0);
           if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
             step_done = true;
             if (run_banks == 0) {

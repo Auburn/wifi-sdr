@@ -41,7 +41,8 @@ namespace wsdr {
 struct RxSettings {
   double freq = 5180e6; // requested centre
   int rate_sel = 5;     // fs = 80 MHz >> rate_sel: 5 = 2.5, 4 = 5, 3 = 10, 2 = 20, 1 = 40 MS/s; 0 = 80 MS/s
-                        // (8812BU, gapped only: 80 MHz width + vendor BW80 RX DFIR, ~77 MHz at -6 dB)
+                        // (8812BU, gapped only: 80 MHz width + vendor BW80 RX DFIR, ~77 MHz at -6 dB);
+                        // -1 = 160 MS/s (MT7922, gapped only)
   bool wide = true;     // at 40 MS/s: 40 MHz channel width (8812BU: + vendor BW40 RX DFIR; 8822C: devourer's
                         // BW40 set opens its filter, flat to +-17 MHz, measured). 8812BU at 20 MS/s: also a
                         // 40 MHz channel, with the BW20 DFIR (+-10 MHz; dfir_for) at fixed gain: with CCA on
@@ -76,7 +77,7 @@ struct RxCaps {
   int min_rate_sel = 5;     // fastest rate streamed continuously (on USB 2: as the link measured at open)
   double ship_us = 0;       // USB 2: the latest a bank of open()'s short gapped run finished shipping, from
                             // its due time (BankInfo::end_us; 0: not measured)
-  int gapped_min_rate_sel = 6; // fastest rate in gapped mode (8812BU: 0; 8812CU: 1); 6 = none
+  int gapped_min_rate_sel = 6; // fastest rate in gapped mode (8812BU: 0; 8812CU: 1; MT7922: -1); 6 = none
   int max_rate_sel = 5;     // slowest rate (MT7922: 1; it streams 80 and 40 MS/s only)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
@@ -118,7 +119,7 @@ struct BankMeta {
   int paths = 1;
   bool cu = false;
   bool gapped = false;   // each bank is a complete capture, but banks are not contiguous (a ~1.5 ms gap
-                         // between them): FFT within a bank only, no continuous recording
+                         // between them; MT7922: some follow each other without one): FFT within a bank only, no continuous recording
   int step = -1;         // sweep step of this run (index into the centres; -1: not sweeping)
   uint32_t pass = 0;     // sweep pass (counts up each time the sweep wraps to step 0)
   bool stale = false;    // the chip sent this bank before the ADC had rewritten all of it (a host that collects
@@ -286,11 +287,13 @@ public:
   bool sweeping() const;
 
   // Pure helpers (also used by tests and UIs).
-  static double rate_of(int rate_sel) { return 80e6 / (1 << rate_sel); }
+  static double rate_of(int rate_sel) { return rate_sel < 0 ? 160e6 : 80e6 / (1 << rate_sel); }
   // How many times a channel width divides the LA clock (FINDINGS "USB 2 bandwidth"; 8822B): 1 at 10 MHz,
   // 2 at 5 MHz. The LA's own rate_sel is then rate_sel - this.
   static int clk_shift(int width) { return width == 5 ? 2 : width == 10 ? 1 : 0; }
   static int width_of(const RxSettings &s, bool cu) {
+    if (s.rate_sel < 0)
+      return 160;
     if (s.rate_sel == 0 && !cu)
       return 80;
     if (s.rate_sel > 2)

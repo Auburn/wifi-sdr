@@ -214,8 +214,8 @@ void Receiver::set_state(RxState s, const std::string &err, RxGaveUp g) {
 
 void Receiver::open(uint16_t pid, const RxSettings &initial, int bus, const std::string &port, int sys_fd) {
   close();
-  if (initial.rate_sel < 0 || initial.rate_sel > 5)
-    throw std::invalid_argument("rate_sel must be 0..5");
+  if (initial.rate_sel < (pid == kPidMt7922 ? -1 : 0) || initial.rate_sel > 5)
+    throw std::invalid_argument("rate_sel must be 0..5 (MT7922: -1 too)");
   {
     std::lock_guard<std::mutex> l(_m);
     _set = initial;

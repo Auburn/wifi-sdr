@@ -512,3 +512,10 @@ Evidence: `evidence/phase0/doctor-8812bu-ch{6,1}.{jsonl,stderr}`, `evidence/phas
 ## 2026-12-19 — MT7922: breaks marked in the driver
 - `mt7921_sdr_ioctl.h` from mt-wifi-sdr: new `MT7921_SDR_BREAKS`, and `read()` stops at a break. Needed for 160 MS/s, where the card sends pieces of 83968
   samples with gaps between them. Nothing here uses it yet; 40 and 80 MS/s are unchanged.
+
+**MT7922: 160 MS/s, gapped (`rate_sel` -1).** Chain 0 only. The card sends contiguous pieces of 83968 samples (0.525 ms)
+with ~0.38 ms missing between them; the module marks the pieces (MT7921_SDR_BREAKS, wifi-sdr #75) and a bank is made from
+one piece only: 56.8 % of the time in whole banks, 10 s at 5250 MHz without a restart. Checked in the samples with an ELRS
+link on the air: its chirps run on over the block boundaries inside every bank, and jump in 77 % of every tenth "bank" taken
+half a bank later. At 6185 MHz the noise within +-15 MHz of the centre is 6-7 dB over the rest (flat at 40 and 80 MS/s, not
+seen at 5250 MHz). An 8812BU runs as before at 40 MS/s and gapped 80 MS/s, and refuses -1.
