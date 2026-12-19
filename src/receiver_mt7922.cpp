@@ -187,8 +187,10 @@ void Receiver::mt_worker() {
   // Both chains: the card's words alternate chain 0, chain 1 from a START on, and reads may end on either.
   // odd: the next word the card sends is chain 1's (kept across a retune, cleared by a stop).
   bool odd = false;
+  int run_rate = 0; // rate_sel of the running stream
   // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
-  // settled, until a read comes back short (the reader has caught up) and at least 2 ms have passed. Counts
+  // settled, until a read comes back short (the reader has caught up; gapped, where every read ends at a break:
+  // until nothing more waits) and at least 2 ms have passed. Counts
   // the words, so the chains stay in step. A grid step: also until its slot starts (until, UTC; 0: none).
   // info0: the card's loss counters when nothing that is still to be delivered was lost yet (a START zeroes them).
   // Read before a read, not after: a loss in between would be taken for one among the samples thrown away.
@@ -207,7 +209,7 @@ void Receiver::mt_worker() {
         break;
       if (n > 0) {
         odd ^= (n / 4) & 1;
-        caught_up = static_cast<size_t>(n) < buf.size() * 4;
+        caught_up = run_rate < _caps.min_rate_sel ? ::poll(&p, 1, 0) == 0 : static_cast<size_t>(n) < buf.size() * 4;
       }
     }
   };
@@ -222,7 +224,6 @@ void Receiver::mt_worker() {
   bool running = false;
   mt7921_sdr_gain run_gain{};
   int run_band = -1;
-  int run_rate = 0; // rate_sel
   double run_centre = 0;
   uint64_t seq = 0;
   const auto next_step = [&](uint32_t id) { // of a dwell sweep; id: the sweep the finished step belongs to
@@ -415,6 +416,7 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
+      const double arrival = utc_now();
       // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
       // (gapped: losses are part of it, and only end the piece)
       mt7921_sdr_info info{};
@@ -449,8 +451,8 @@ void Receiver::mt_worker() {
         }
         if (fill == kBank) {
           fill = 0;
-          // (a gapped bank keeps its raw stamp: what this read brought after it came later)
-          meta.t_utc = cc.stamp(utc_now(), gapped ? static_cast<double>(words - 1 - i) / fs * 1e6 : 0, 0);
+          // (a gapped bank keeps its raw stamp: what this read brought after it was captured later)
+          meta.t_utc = gapped ? cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0) : cc.stamp(utc_now(), 0, 0);
           if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
             step_done = true;
             if (run_banks == 0) {
