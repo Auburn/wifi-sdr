@@ -378,7 +378,6 @@ void Receiver::mt_worker() {
     size_t fill = 0;
     uint32_t piece = 0; // gapped: the one the bank being filled is from
     bool fresh = true;  // ... no bank of it has gone out yet
-    double t_next = 0;  // ... the end of the last bank that has
     bool skip_b = both && odd; // a chain 1 word whose chain 0 word went before this run: dropped
     uint32_t half = 0;         // both chains: the chain 0 word of the pair being read (odd set)
     std::string why;
@@ -456,12 +455,11 @@ void Receiver::mt_worker() {
           fill = 0;
           if (!gapped) {
             meta.t_utc = cc.stamp(utc_now(), 0, 0);
-          } else { // a piece's first bank by its arrival (what the read brought after it was captured later), the others follow it
+          } else { // a bank follows the one before; a piece's first by its arrival (what the read brought after it came later)
+            meta.t_utc += bank_s;
             if (fresh)
-              t_next = std::max(t_next, cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0));
+              meta.t_utc = std::max(meta.t_utc, cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0));
             fresh = false;
-            meta.t_utc = t_next;
-            t_next += bank_s;
           }
           if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
             step_done = true;
