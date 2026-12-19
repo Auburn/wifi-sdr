@@ -58,6 +58,7 @@ constexpr double kLnaDb[5] = {0, 7.6, 13.4, 20.2, 26.1};
 constexpr double kLpfStepDb = 1.9;
 constexpr int kLpfMax = 8;
 constexpr double kMtGainMax = 26.1 + kLpfMax * kLpfStepDb;
+constexpr double kMtGappedBps = 371e6; // what arrives at 160 MS/s, bytes/s (a piece of 335872 every 0.905 ms, measured)
 
 struct MtGain {
   int lna, lpf;
@@ -188,6 +189,7 @@ void Receiver::mt_worker() {
   // odd: the next word the card sends is chain 1's (kept across a retune, cleared by a stop).
   bool odd = false;
   int run_rate = 0; // rate_sel of the running stream
+  uint64_t got = 0; // bytes read of it
   // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
   // settled, until a read comes back short (the reader has caught up; gapped, where every read ends at a break:
   // until nothing more waits) and at least 2 ms have passed. Counts
@@ -209,6 +211,7 @@ void Receiver::mt_worker() {
         break;
       if (n > 0) {
         odd ^= (n / 4) & 1;
+        got += static_cast<uint64_t>(n);
         caught_up = run_rate < _caps.min_rate_sel ? ::poll(&p, 1, 0) == 0 : static_cast<size_t>(n) < buf.size() * 4;
       }
     }
@@ -327,6 +330,7 @@ void Receiver::mt_worker() {
       ok = ::ioctl(_mt_fd, MT7921_SDR_CHAIN, &chain) == 0 && ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0 &&
            ::ioctl(_mt_fd, MT7921_SDR_START, &st) == 0;
       info0 = {};
+      got = 0;
     }
     if (!ok) {
       const int e = errno;
@@ -417,7 +421,7 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
-      const double arrival = utc_now();
+      got += static_cast<uint64_t>(n);
       if (gapped) {
         uint32_t now = 0;
         if (::ioctl(_mt_fd, MT7921_SDR_BREAKS, &now) != 0 || now != piece)
@@ -434,6 +438,8 @@ void Receiver::mt_worker() {
               std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
         break;
       }
+      // gapped: when this read's end arrived (what has arrived and still waits came after it)
+      const double arrival = utc_now() - std::max(static_cast<double>(info.bytes) - static_cast<double>(got), 0.) / kMtGappedBps;
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
