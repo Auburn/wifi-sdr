@@ -200,7 +200,8 @@ void Receiver::mt_worker() {
   const auto discard = [&](double until) {
     const auto end = clk::now() + std::chrono::milliseconds(2);
     // (a host that can't catch up goes on after a second: its loss then shows)
-    for (bool caught_up = false; (!caught_up && clk::now() < end + std::chrono::seconds(1)) || clk::now() < end || (until > 0 && utc_now() < until && _active && !_restart);) {
+    for (bool caught_up = false; clk::now() < end + std::chrono::seconds(caught_up ? 0 : 1) ||
+                                 (until > 0 && utc_now() < until && _active && !_restart);) {
       pollfd p{_mt_fd, POLLIN, 0};
       if (::poll(&p, 1, 5) <= 0 || !(p.revents & POLLIN)) {
         caught_up = true;
