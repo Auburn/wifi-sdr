@@ -543,7 +543,7 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 
 void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
 void Receiver::mt_worker() {}
-TxResult Receiver::send(const int16_t *, size_t, double) { throw std::runtime_error("send: MT7922 on Linux only"); }
+TxResult Receiver::send(const int16_t *, size_t, double, double) { throw std::runtime_error("send: MT7922 on Linux only"); }
 double Receiver::applied_gain_db(const RxSettings &s) const {
   return s.agc ? -1 : gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
 }
