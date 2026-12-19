@@ -30,7 +30,8 @@
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
 //                transmits bursts, if its module allows it (Receiver::send): one TX channel at 5805 MHz, 1 / 2 / 4 / 5
-//                MS/s, no gain. writeStream collects samples; the burst goes out at SOAPY_SDR_END_BURST or at
+//                MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
+//                of full scale. writeStream collects samples; the burst goes out at SOAPY_SDR_END_BURST or at
 //                deactivateStream and blocks until it is over. At most 8 s; not while the RX stream is active.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
@@ -470,7 +471,9 @@ public:
 
   // ---- gain ----
   std::vector<std::string> listGains(const int dir, const size_t) const override {
-    return dir == SOAPY_SDR_RX ? std::vector<std::string>{mt() ? "RF" : "IGI"} : std::vector<std::string>{};
+    if (dir == SOAPY_SDR_RX)
+      return {mt() ? "RF" : "IGI"};
+    return _caps.tx_gain_max > 0 ? std::vector<std::string>{"TX"} : std::vector<std::string>{};
   }
   bool hasGainMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX; }
   void setGainMode(const int dir, const size_t, const bool automatic) override {
@@ -480,17 +483,19 @@ public:
   }
   bool getGainMode(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX && _rx.settings().agc; }
   void setGain(const int dir, const size_t, const double value) override {
-    if (dir != SOAPY_SDR_RX) // (TX: always the lowest power)
+    if (dir != SOAPY_SDR_RX) { // (for the next burst)
+      _tx_gain = std::fmin(std::fmax(value, 0.0), _caps.tx_gain_max); // (NaN: 0)
       return;
+    }
     update([&](RxSettings &s) { s.gain_db = value; }); // (the Receiver clamps it)
   }
   void setGain(const int dir, const size_t ch, const std::string &, const double value) override {
     setGain(dir, ch, value);
   }
-  double getGain(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX ? _rx.settings().gain_db : 0; }
+  double getGain(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX ? _rx.settings().gain_db : _tx_gain; }
   double getGain(const int dir, const size_t ch, const std::string &) const override { return getGain(dir, ch); }
   SoapySDR::Range getGainRange(const int dir, const size_t) const override {
-    return dir == SOAPY_SDR_RX ? SoapySDR::Range(0, _caps.gain_max, _caps.gain_step) : SoapySDR::Range(0, 0);
+    return dir == SOAPY_SDR_RX ? SoapySDR::Range(0, _caps.gain_max, _caps.gain_step) : SoapySDR::Range(0, _caps.tx_gain_max);
   }
   SoapySDR::Range getGainRange(const int dir, const size_t ch, const std::string &) const override {
     return getGainRange(dir, ch);
@@ -611,7 +616,7 @@ private:
       return SOAPY_SDR_STREAM_ERROR;
     }
     try {
-      const TxResult r = _rx.send(iq.data(), iq.size() / 2, _tx_rate);
+      const TxResult r = _rx.send(iq.data(), iq.size() / 2, _tx_rate, _tx_gain);
       _tx_status = r.end;
       SoapySDR::logf(r.end == 1 ? SOAPY_SDR_INFO : SOAPY_SDR_WARNING, "wsdr: sent %u of %zu samples in %.3f s%s", r.played, iq.size() / 2,
                      r.elapsed_us / 1e6, r.end == 1 ? "" : r.end == 2 ? " (stopped)" : r.end == 3 ? " (time limit)" : " (the host fed too slowly)");
@@ -661,6 +666,7 @@ private:
   std::unique_ptr<WsdrStream> _tx; // the TX stream; _burst: what it has collected, int16 I, Q
   std::vector<int16_t> _burst;
   double _tx_rate = 5e6;
+  double _tx_gain = 0;
   bool _tx_refused = false; // the burst being written is over the limit
   uint32_t _tx_status = 0; // readStreamStatus: TxResult::end of a burst not told yet
   std::atomic<bool> _active{false}, _reported{false};

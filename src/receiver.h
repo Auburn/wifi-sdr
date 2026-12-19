@@ -82,6 +82,7 @@ struct RxCaps {
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
   bool tx = false;          // Receiver::send works (MT7922 whose module was loaded with transmit allowed)
+  double tx_gain_max = 0;   // its gain_db goes from 0 to this
 };
 
 // What a transmit burst did (Receiver::send)
@@ -248,11 +249,12 @@ public:
   RxCaps caps() const { return _caps; }
 
   // Sends one burst of interleaved int16 I, Q (n samples) and returns when the transmitter is off again. MT7922 only, and only
-  // if RxCaps::tx: its module holds it to kTxHz, the lowest power and kTxMaxS, for tests the owner has approved. Not while
-  // streaming (stop() first). Runs on the caller's thread, so a signal there ends it early. Throws std::invalid_argument for
-  // a rate or length out of range, std::runtime_error when the burst could not be sent.
+  // if RxCaps::tx: its module holds it to kTxHz and kTxMaxS, for tests the owner has approved. gain_db: 0 (the lowest power) to
+  // RxCaps::tx_gain_max, clamped; measured with samples up to 1/4 of full scale. Not while streaming (stop() first). Runs on
+  // the caller's thread, so a signal there ends it early. Throws std::invalid_argument for a rate or length out of range,
+  // std::runtime_error when the burst could not be sent.
   // A stream started right after a burst begins 0.3 s after it (the module waits: the samples are disturbed before that).
-  TxResult send(const int16_t *iq, size_t n, double rate);
+  TxResult send(const int16_t *iq, size_t n, double rate, double gain_db = 0);
   static constexpr double kTxHz = 5805e6, kTxMaxS = 8, kTxMinRate = 50e3, kTxMaxRate = 5.85e6;
 
   void start(BankSink sink); // worker thread; no-op if running (after Lost/Error: a new worker)
