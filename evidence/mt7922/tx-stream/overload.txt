@@ -1,0 +1,9 @@
+# overload.py, nothing on air
+[INFO] wsdr: 15120085 of 15120085 samples passed to the card, 0 gaps
+21:13:56 ok   500 packets without a pause, timeout 500000 us 15120085 samples = 3.024 s, written in 3.012 s, sent after 3.047 s, 0 times no room, longest call 16 ms, [end, samples, gaps] [1, 15120085, 0]
+[INFO] wsdr: 15120085 of 15120085 samples passed to the card, 0 gaps
+21:13:59 ok   500 packets without a pause, timeout 1000 us 15120085 samples = 3.024 s, written in 3.008 s, sent after 3.044 s, 2428 times no room, longest call 13 ms, [end, samples, gaps] [1, 15120085, 0]
+[INFO] wsdr: 15120085 of 15120085 samples passed to the card, 0 gaps
+21:14:02 ok   500 packets without a pause, timeout 0 us 15120085 samples = 3.024 s, written in 3.009 s, sent after 3.044 s, 70097 times no room, longest call 13 ms, [end, samples, gaps] [1, 15120085, 0]
+21:14:12 ok   GNU Radio, packets 3 times too fast for 3 s 797 packets, 44140000 samples = 8.83 s, posted in 3.01 s, [end, samples, gaps] [1, 44140000, 0]
+all pass

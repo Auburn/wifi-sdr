@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Receiver on a MediaTek MT7922 (PCIe) in SDR mode: the mt-wifi-sdr kernel module's /dev/mt7921_sdr
-// (github.com/snokvist/mt-wifi-sdr, private; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
+// (github.com/snokvist/mt-wifi-sdr; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
 // that repo's tools/sdr-up.sh, which takes the host's Wi-Fi and Bluetooth off the card until sdr-down.sh:
 // nothing here loads or unloads it.
 //
@@ -100,7 +100,7 @@ inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
 
 void Receiver::mt_open() {
-  const int fd = ::open(kMt7922Dev, O_RDONLY | O_CLOEXEC);
+  const int fd = ::open(kMt7922Dev, O_RDWR | O_CLOEXEC);
   if (fd < 0) {
     const int e = errno;
     set_state(RxState::Closed);
@@ -145,24 +145,35 @@ void Receiver::mt_open() {
   _st.state = RxState::Closed;
 }
 
-TxResult Receiver::send(const int16_t *iq, size_t n, double rate, double gain_db) {
-  if (!(rate >= kTxMinRate && rate <= kTxMaxRate) || n == 0 || static_cast<double>(n) > kTxMaxS * rate)
-    throw std::invalid_argument("send: 50 kS/s to 5.85 MS/s and at most 8 s");
+void Receiver::tx_start(double rate, double gain_db) {
+  if (!(rate >= kTxMinRate && rate <= kTxMaxRate))
+    throw std::invalid_argument("tx: 50 kS/s to 5.85 MS/s");
   if (_mt_fd < 0 || !_caps.tx)
-    throw std::runtime_error("send: transmit is not available (an MT7922 with transmit allowed: SDR_TX=1 tools/sdr-up.sh)");
+    throw std::runtime_error("tx: transmit is not available (an MT7922 with transmit allowed: SDR_TX=1 tools/sdr-up.sh)");
   if (_active)
-    throw std::runtime_error("send: stop the receive stream first");
+    throw std::runtime_error("tx: stop the receive stream first");
   const uint64_t hz = static_cast<uint64_t>(kTxHz);
   // (fmin / fmax: NaN is 0)
   const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
-  mt7921_sdr_tx t{};
-  t.samples = reinterpret_cast<uintptr_t>(iq);
-  t.count = static_cast<uint32_t>(n);
-  t.rate = static_cast<uint32_t>(std::lround(rate));
+  const uint32_t r = static_cast<uint32_t>(std::lround(rate));
   if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (_caps.tx_gain_max > 0 && ::ioctl(_mt_fd, MT7921_SDR_TX_GAIN, &gain) != 0) ||
-      (::ioctl(_mt_fd, MT7921_SDR_TX, &t) != 0 && errno != EINTR))
-    throw std::runtime_error(std::string("send: ") + std::strerror(errno));
-  return {t.played, t.elapsed_us, t.end, t.late, t.ring_low, t.restarts};
+      ::ioctl(_mt_fd, MT7921_SDR_TX_START, &r) != 0)
+    throw std::runtime_error(std::string("tx: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has no transmit stream yet" : std::strerror(errno)));
+}
+
+long Receiver::tx_write(const int16_t *iq, size_t n, long timeout_us) {
+  pollfd p{_mt_fd, POLLOUT, 0}; // (a write of 131072 samples doesn't wait after POLLOUT)
+  if (::poll(&p, 1, static_cast<int>((std::clamp(timeout_us, 0L, 1000000000L) + 999) / 1000)) <= 0)
+    return 0;
+  const ssize_t w = ::write(_mt_fd, iq, std::min(n, size_t{131072}) * 4);
+  return w >= 0 ? static_cast<long>(w / 4) : errno == EINTR ? 0 : -1;
+}
+
+TxResult Receiver::tx_stop() {
+  mt7921_sdr_tx_result t{};
+  if (::ioctl(_mt_fd, MT7921_SDR_TX_STOP, &t) != 0 && errno != EINTR)
+    t.end = 0; // (the results may be filled in)
+  return {t.samples, t.end, t.gaps};
 }
 
 void Receiver::mt_worker() {
@@ -543,7 +554,9 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 
 void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
 void Receiver::mt_worker() {}
-TxResult Receiver::send(const int16_t *, size_t, double, double) { throw std::runtime_error("send: MT7922 on Linux only"); }
+void Receiver::tx_start(double, double) { throw std::runtime_error("tx: MT7922 on Linux only"); }
+long Receiver::tx_write(const int16_t *, size_t, long) { return -1; }
+TxResult Receiver::tx_stop() { return {}; }
 double Receiver::applied_gain_db(const RxSettings &s) const {
   return s.agc ? -1 : gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
 }

@@ -1,0 +1,16 @@
+# mt-wifi-sdr evidence/2026-12-19-tx-stream/txair.py with SOAPY=1 DRY=1: through this module and GNU Radio, nothing on air
+20:49:00    quiet after nothing: -60.8 dBFS, strongest line -87.5
+20:49:01 CPUs [0, 6, 2, 8]
+[INFO] wsdr: MT7922 on PCIe, sample rates up to 80.0 MS/s
+[INFO] wsdr: 10000000 of 10000000 samples passed to the card, 0 gaps
+20:49:03 single burst, 2 s: 2.020 s, {'end': 1, 'samples': 10000000, 'gaps': 0, 'late': 205, 'ring_low': 20477, 'errno': 0}
+20:49:04    quiet after single burst, 2 s: -61.1 dBFS, strongest line -87.7
+[INFO] wsdr: 7250000 of 7250000 samples passed to the card, 112 gaps
+20:49:09 113 packets in 5 s: 5.030 s, {'end': 1, 'samples': 7250000, 'gaps': 112, 'late': 520, 'ring_low': 18429, 'errno': 0}
+20:49:10    quiet after 113 packets in 5 s: -60.6 dBFS, strongest line -86.1
+20:49:20 continuous, GNU Radio, 10 s: 10.021 s, {'end': 1, 'samples': 50000000, 'gaps': 0, 'late': 1038, 'ring_low': 20477, 'errno': 0}
+20:49:22    quiet after continuous, GNU Radio, 10 s: -61.2 dBFS, strongest line -87.8
+20:49:27 108 packets, GNU Radio, 5 s: 5.011 s, {'end': 1, 'samples': 8020000, 'gaps': 107, 'late': 522, 'ring_low': 18429, 'errno': 0}
+20:49:28    quiet after 108 packets, GNU Radio, 5 s: -61.0 dBFS, strongest line -87.8
+20:49:28    107 gaps for 108 packets, 8020000 of 8020000 samples
+rc 0
