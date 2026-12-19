@@ -136,6 +136,7 @@ int main(int argc, char **argv) {
   Receiver rx(std::make_shared<Logger>());
   try {
     rx.open(pid, set, bus, port);
+    set.rate_sel = rx.settings().rate_sel; // (as the adapter takes it)
   } catch (const OpenError &e) {
     std::printf("{\"ev\":\"open\",\"ok\":0,\"kind\":%d,\"error\":\"%s\"}\n", static_cast<int>(e.kind), e.what());
     return 3;

@@ -377,6 +377,8 @@ void Receiver::mt_worker() {
     uint64_t run_banks = 0;
     size_t fill = 0;
     uint32_t piece = 0; // gapped: the one the bank being filled is from
+    bool fresh = true;  // ... no bank of it has gone out yet
+    double t_next = 0;  // ... the end of the last bank that has
     bool skip_b = both && odd; // a chain 1 word whose chain 0 word went before this run: dropped
     uint32_t half = 0;         // both chains: the chain 0 word of the pair being read (odd set)
     std::string why;
@@ -417,16 +419,17 @@ void Receiver::mt_worker() {
       }
       t_data = clk::now();
       const double arrival = utc_now();
-      // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
-      // (gapped: losses are part of it, and only end the piece)
-      mt7921_sdr_info info{};
       if (gapped) {
         uint32_t now = 0;
         if (::ioctl(_mt_fd, MT7921_SDR_BREAKS, &now) != 0 || now != piece)
-          fill = 0;
+          fill = 0, fresh = true;
         piece = now;
-      } else if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
-          (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || info.dev_gaps != info0.dev_gaps)) {
+      }
+      // The card's own loss counters, before anything of this read goes out: what follows a loss is not continuous.
+      // (gapped: the device's gaps are part of it)
+      mt7921_sdr_info info{};
+      if (::ioctl(_mt_fd, MT7921_SDR_INFO, &info) == 0 &&
+          (info.drops != info0.drops || info.seq_gaps != info0.seq_gaps || (!gapped && info.dev_gaps != info0.dev_gaps))) {
         why = "samples lost (drops " + std::to_string(info.drops - info0.drops) + " B, seq gaps " +
               std::to_string(info.seq_gaps - info0.seq_gaps) + ", device gaps " +
               std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
@@ -451,8 +454,15 @@ void Receiver::mt_worker() {
         }
         if (fill == kBank) {
           fill = 0;
-          // (a gapped bank keeps its raw stamp: what this read brought after it was captured later)
-          meta.t_utc = gapped ? cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0) : cc.stamp(utc_now(), 0, 0);
+          if (!gapped) {
+            meta.t_utc = cc.stamp(utc_now(), 0, 0);
+          } else { // a piece's first bank by its arrival (what the read brought after it was captured later), the others follow it
+            if (fresh)
+              t_next = std::max(t_next, cc.stamp(arrival, static_cast<double>(words - 1 - i) / fs * 1e6, 0));
+            fresh = false;
+            meta.t_utc = t_next;
+            t_next += bank_s;
+          }
           if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
             step_done = true;
             if (run_banks == 0) {
