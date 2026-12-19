@@ -518,8 +518,8 @@ with ~0.38 ms missing between them; the module marks the pieces (MT7921_SDR_BREA
 one piece only: 56.8 % of the time in whole banks, 10 s at 5250 MHz without a restart. Checked in the samples with an ELRS
 link on the air: its chirps run on over the block boundaries inside every bank, and jump in 77 % of every tenth "bank" taken
 half a bank later. At 6185 MHz the noise within +-15 MHz of the centre was 6-7 dB over the rest: a driver fault, not the card
-(after a band change the first stream ran with a 20 MHz analog filter). Fixed in mt-wifi-sdr 886e15c the same day: now flat
-within about 3 dB over the inner 140 MHz. An 8812BU runs as before at 40 MS/s and gapped 80 MS/s, and refuses -1.
+(after a band change the first stream ran with a 20 MHz analog filter, so the edges were too low; less so at 40 and 80 MS/s).
+Fixed in mt-wifi-sdr 886e15c the same day: now flat within about 3 dB over the inner 140 MHz. An 8812BU runs as before at 40 MS/s and gapped 80 MS/s, and refuses -1.
 A piece arrives more slowly than it was captured, so only its first bank is stamped by arrival (less what came in after it and
 still waits) and the others follow at 51.2 us. Limits: the rest of the piece a run starts in is stamped up to 0.34 ms
 late, and a pause of the host right at a run's first read makes that piece's stamps early by the pause (later pieces: 0.39 ms at
