@@ -78,7 +78,7 @@ struct RxCaps {
   double ship_us = 0;       // USB 2: the latest a bank of open()'s short gapped run finished shipping, from
                             // its due time (BankInfo::end_us; 0: not measured)
   int gapped_min_rate_sel = 6; // fastest rate in gapped mode (8812BU: 0; 8812CU: 1; MT7922: -1); 6 = none
-  int max_rate_sel = 5;     // slowest rate (MT7922: 1; it streams 80 and 40 MS/s only)
+  int max_rate_sel = 5;     // slowest rate (MT7922: 1)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
   bool tx = false;          // Receiver::send works (MT7922 whose module was loaded with transmit allowed)
@@ -118,8 +118,8 @@ struct BankMeta {
                          // frequency to 0 Hz (as the Soapy module does)
   int paths = 1;
   bool cu = false;
-  bool gapped = false;   // each bank is a complete capture, but banks are not contiguous (a ~1.5 ms gap
-                         // between them; MT7922: some follow each other without one): FFT within a bank only, no continuous recording
+  bool gapped = false;   // each bank is a complete capture, but there may be a gap before the next (Realtek: always,
+                         // ~1.5 ms over USB 2): FFT within a bank only, no continuous recording
   int step = -1;         // sweep step of this run (index into the centres; -1: not sweeping)
   uint32_t pass = 0;     // sweep pass (counts up each time the sweep wraps to step 0)
   bool stale = false;    // the chip sent this bank before the ADC had rewritten all of it (a host that collects
