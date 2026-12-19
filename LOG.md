@@ -538,5 +538,5 @@ loss is reported and the stream restarts once.
   most 8 s: continuous signals, or packets with silence between them. Needs mt-wifi-sdr's `MT7921_SDR_TX_START`.
 - Checked on the card with nothing on air (`evidence/mt7922/tx-stream/`): 5 s at 1 and 5 MS/s as CS16 and CF32, 60 packets with silence only between them, a new start after 10 s of
   nothing and after a held-up feeder, deactivate from another thread, RX and TX in turns, 10 s from GNU Radio's `soapy.sink`: every sample
-  reached the card (but for the held-up feeder), no gaps inside a signal. 108 packets of 20,000 to 130,000 samples from GNU Radio (`pdu_to_tagged_stream`): silence only between them.
+  reached the card (but for the held-up feeder), no gaps inside a signal. 108 packets of 20,000 to 130,000 samples from GNU Radio (`pdu_to_tagged_stream`, `rehearsal.txt`): silence only between them.
   Through SoapySDR not on air yet.
