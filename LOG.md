@@ -542,4 +542,4 @@ loss is reported and the stream restarts once.
 - Too many samples (`overload.py`): writeStream waits or returns SOAPY_SDR_TIMEOUT, nothing is lost, packets go out without a pause. GNU Radio 3.10's `pdu_to_tagged_stream` gets stuck for
   long once its output buffer was full: `set_blkd_input_timer_value(1)`.
 - On air, 22 s (`onair.txt`): 221 packets (1527 frames) from SoapySDR and GNU Radio, none lost, no wrong QPSK bit, no break inside a packet; 10 s continuous from GNU Radio without a dip.
-  From the write to the air 4 ms (median; 20 ms for the first packet), from GNU Radio's message 50 ms (21 to 79).
+  From the write, or from GNU Radio's message, to the air 4 ms (median; 20 ms for the first packet, which switches the transmitter on).

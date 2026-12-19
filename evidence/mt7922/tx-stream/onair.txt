@@ -32,7 +32,7 @@ from write() to the air: [ 3.8  4.1 20.1] ms (host clocks, +-1 ms)
 carrier from +17.6 to +20.6 kHz
 packets: carrier +23 kHz, 802 frames in 108 packets: 0 not received, 0 breaks inside a packet, 0 wrong QPSK bits, 0 frames left over; silence between packets 3.1-53.2 ms
 in the gaps: -49.3 dBFS, strongest line -50.2
-from write() to the air: [20.7 49.6 78.9] ms (host clocks, +-1 ms)
+from write() to the air: [ 3.9  4.2 20.7] ms (host clocks, +-1 ms)
 == bench.py eval
 bench single burst: 979 of 980 frames; SNR 22.6 dB (5-95 %: 19.2-24.5); bit errors 4: 0, 16: 1.8e-04, 64: 7.2e-03, 256: 3.6e-02; frames without one 100/51/0/0 %; 10.0 Mbit/s raw at < 3.8e-3
      carrier +20.2 kHz; over the 65536-sample re-arm cycle: SNR 21.4 dB typical, 0 samples 6 dB worse; error by frequency, low to high (dB): -0.3 -0.2 -0.4 -0.2 +1.6 -0.5 -0.1 -0.3
