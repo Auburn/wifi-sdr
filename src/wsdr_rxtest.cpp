@@ -129,13 +129,14 @@ int main(int argc, char **argv) {
     return 2;
   }
   if (!pid) {
-    std::fprintf(stderr, "usage: wsdr_rxtest --pid 0xb812|0xc812|0xa81a|0x0616 [--freq HZ] [--rate 0..5] [--seconds N] [--gapped]\n"
+    std::fprintf(stderr, "usage: wsdr_rxtest --pid 0xb812|0xc812|0xa81a|0x0616 [--freq HZ] [--rate -1..5] [--seconds N] [--gapped]\n"
                          "                   [--depth URBS] [--retune HZ | --sweep FIRST:LAST:STEP [--dwell-ms MS | --grid-ms MS]]\n");
     return 2;
   }
   Receiver rx(std::make_shared<Logger>());
   try {
     rx.open(pid, set, bus, port);
+    set.rate_sel = rx.settings().rate_sel; // (as the adapter takes it)
   } catch (const OpenError &e) {
     std::printf("{\"ev\":\"open\",\"ok\":0,\"kind\":%d,\"error\":\"%s\"}\n", static_cast<int>(e.kind), e.what());
     return 3;
