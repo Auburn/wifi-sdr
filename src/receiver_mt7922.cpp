@@ -145,7 +145,7 @@ void Receiver::mt_open() {
   _st.state = RxState::Closed;
 }
 
-void Receiver::tx_start(double rate, double gain_db) {
+void Receiver::tx_start(double rate, double gain_db, uint32_t ahead) {
   if (!(rate >= kTxMinRate && rate <= kTxMaxRate))
     throw std::invalid_argument("tx: 50 kS/s to 5.85 MS/s");
   if (_mt_fd < 0 || !_caps.tx)
@@ -155,7 +155,9 @@ void Receiver::tx_start(double rate, double gain_db) {
   const uint64_t hz = static_cast<uint64_t>(kTxHz);
   // (fmin / fmax: NaN is 0)
   const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
-  const uint32_t r = static_cast<uint32_t>(std::lround(rate));
+  const uint32_t r = static_cast<uint32_t>(std::lround(rate)), most = ahead ? ahead : 262144;
+  if (::ioctl(_mt_fd, MT7921_SDR_TX_AHEAD, &most) != 0 && ahead)
+    throw std::runtime_error(std::string("tx: limit of waiting samples: ") + std::strerror(errno));
   if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (_caps.tx_gain_max > 0 && ::ioctl(_mt_fd, MT7921_SDR_TX_GAIN, &gain) != 0) ||
       ::ioctl(_mt_fd, MT7921_SDR_TX_START, &r) != 0)
     throw std::runtime_error(std::string("tx: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has no transmit stream yet" : std::strerror(errno)));
@@ -554,7 +556,7 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 
 void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
 void Receiver::mt_worker() {}
-void Receiver::tx_start(double, double) { throw std::runtime_error("tx: MT7922 on Linux only"); }
+void Receiver::tx_start(double, double, uint32_t) { throw std::runtime_error("tx: MT7922 on Linux only"); }
 long Receiver::tx_write(const int16_t *, size_t, long) { return -1; }
 TxResult Receiver::tx_stop() { return {}; }
 double Receiver::applied_gain_db(const RxSettings &s) const {

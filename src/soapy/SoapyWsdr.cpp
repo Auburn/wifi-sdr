@@ -38,6 +38,9 @@
 //                after SOAPY_SDR_STREAM_ERROR activate it again. A packet of up to 131072 samples written in one call (in
 //                GNU Radio: from an output buffer that holds it) has no silence inside.
 //                Rate and gain count from the next start. Not while the RX stream is active.
+//                Stream argument tx_ahead=N, for a short delay: writeStream takes samples only while no more than N wait
+//                (2048 to 262144; 4096 is a good start). The card's own 24576 samples (4.9 ms at 5 MS/s) come on top. The client
+//                then has to come back in time, or silence goes out.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
 //                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s; its lower rates
@@ -267,8 +270,20 @@ public:
     fullScale = 32768;
     return SOAPY_SDR_CS16;
   }
+  SoapySDR::ArgInfoList getStreamArgsInfo(const int dir, const size_t) const override { // (GNU Radio takes only what is listed)
+    if (dir == SOAPY_SDR_RX || !_caps.tx)
+      return {};
+    SoapySDR::ArgInfo a;
+    a.key = "tx_ahead";
+    a.value = "262144";
+    a.name = "Samples waiting";
+    a.description = "for a short delay: take samples only while no more than this wait";
+    a.type = SoapySDR::ArgInfo::INT;
+    a.range = SoapySDR::Range(2048, 262144);
+    return {a};
+  }
   SoapySDR::Stream *setupStream(const int dir, const std::string &format, const std::vector<size_t> &channels,
-                                const SoapySDR::Kwargs &) override {
+                                const SoapySDR::Kwargs &args) override {
     if (dir != SOAPY_SDR_RX && !_caps.tx)
       throw std::runtime_error("wsdr: RX only");
     if (format != SOAPY_SDR_CS16 && format != SOAPY_SDR_CF32)
@@ -278,6 +293,15 @@ public:
         throw std::runtime_error("wsdr: one TX channel");
       if (_tx)
         throw std::runtime_error("wsdr: TX stream already open");
+      _tx_ahead = 0;
+      if (args.count("tx_ahead")) {
+        const std::string &a = args.at("tx_ahead");
+        char *end = nullptr;
+        const long v = std::strtol(a.c_str(), &end, 10);
+        if (*end || v < 2048 || v > 262144)
+          throw std::runtime_error("wsdr: tx_ahead is 2048 to 262144 samples, not " + a);
+        _tx_ahead = static_cast<uint32_t>(v);
+      }
       _tx = std::make_unique<WsdrStream>();
       _tx->tx = true;
       _tx->format = format;
@@ -356,7 +380,8 @@ public:
     stop_worker();
     return 0;
   }
-  // TX: passes the samples on as they come; waits for room while the driver's buffer (52 ms at 5 MS/s) is over half full.
+  // TX: passes the samples on as they come; waits for room while the driver's buffer (52 ms at 5 MS/s) is over half full, or holds
+  // more than tx_ahead.
   int writeStream(SoapySDR::Stream *stream, const void *const *buffs, const size_t numElems, int &flags, const long long,
                   const long timeoutUs) override {
     if (flags & SOAPY_SDR_HAS_TIME)
@@ -381,7 +406,7 @@ public:
     for (int tries = 0; tries < 2; tries++) {
       if (!_tx_on) {
         try {
-          _rx.tx_start(_tx_rate, _tx_gain);
+          _rx.tx_start(_tx_rate, _tx_gain, _tx_ahead);
         } catch (const std::exception &e) {
           SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", e.what());
           break;
@@ -677,6 +702,7 @@ private:
   std::unique_ptr<WsdrStream> _tx; // the TX stream
   double _tx_rate = 5e6;
   double _tx_gain = 0;
+  uint32_t _tx_ahead = 0; // stream argument tx_ahead
   std::mutex _txm;                 // the TX stream's state, from here on
   std::atomic<bool> _tx_active{false};
   bool _tx_on = false;             // the transmitter is on (from the first writeStream)

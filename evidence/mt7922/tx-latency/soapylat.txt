@@ -1,0 +1,15 @@
+[INFO] wsdr: MT7922 on PCIe, sample rates up to 80.0 MS/s
+[INFO] wsdr: 15000000 of 15000000 samples passed to the card, 0 gaps
+CPUs [0, 6, 1, 7, 2, 8, 4, 10, 5, 11, 3, 9] load 1.14
+21:50:28 ok   tx_ahead not set delay median 34.7, worst 35.0 ms (at most 33.1 + about 3), [end, samples, gaps] [1, 15000000, 0]
+[INFO] wsdr: 15000000 of 15000000 samples passed to the card, 0 gaps
+21:50:31 ok   tx_ahead 10000 delay median 10.5, worst 10.8 ms (at most 8.9 + about 3), [end, samples, gaps] [1, 15000000, 0]
+[INFO] wsdr: 15000000 of 15000000 samples passed to the card, 0 gaps
+21:50:34 ok   tx_ahead 4096 delay median 9.3, worst 9.6 ms (at most 7.7 + about 3), [end, samples, gaps] [1, 15000000, 0]
+21:50:34 ok   tx_ahead "100" refused wsdr: tx_ahead is 2048 to 262144 samples, not 100
+21:50:34 ok   tx_ahead "262145" refused wsdr: tx_ahead is 2048 to 262144 samples, not 262145
+21:50:34 ok   tx_ahead "4096abc" refused wsdr: tx_ahead is 2048 to 262144 samples, not 4096abc
+21:50:34 ok   tx_ahead "" refused wsdr: tx_ahead is 2048 to 262144 samples, not 
+21:50:34 ok   tx_ahead "-1" refused wsdr: tx_ahead is 2048 to 262144 samples, not -1
+21:50:37 ok   GNU Radio with tx_ahead=4096, real-time scheduling ran 3.02 s [end, samples, gaps] [1, 15000000, 0] 
+all pass
