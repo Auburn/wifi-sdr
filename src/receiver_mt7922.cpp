@@ -199,7 +199,8 @@ void Receiver::mt_worker() {
   mt7921_sdr_info info0{};
   const auto discard = [&](double until) {
     const auto end = clk::now() + std::chrono::milliseconds(2);
-    for (bool caught_up = false; !caught_up || clk::now() < end || (until > 0 && utc_now() < until && _active && !_restart);) {
+    // (a host that can't catch up goes on after a second: its loss then shows)
+    for (bool caught_up = false; (!caught_up && clk::now() < end + std::chrono::seconds(1)) || clk::now() < end || (until > 0 && utc_now() < until && _active && !_restart);) {
       pollfd p{_mt_fd, POLLIN, 0};
       if (::poll(&p, 1, 5) <= 0 || !(p.revents & POLLIN)) {
         caught_up = true;
@@ -421,6 +422,7 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
+      const double arrival = utc_now(); // (before INFO: a pause between the two then makes no stamp late)
       got += static_cast<uint64_t>(n);
       if (gapped) {
         uint32_t now = 0;
@@ -438,9 +440,8 @@ void Receiver::mt_worker() {
               std::to_string(info.dev_gaps - info0.dev_gaps) + ")";
         break;
       }
-      const double arrival = utc_now();
-      // gapped: bytes that arrived after this read's (not dropped, still waiting)
-      const double waiting = std::max(static_cast<double>(info.bytes) - static_cast<double>(info.drops + got), 0.);
+      // gapped: bytes that arrived after this read's and still wait (the module counts 32 bits of 8 KiB packets)
+      const double waiting = static_cast<double>((info.bytes - info.drops - got) % (1ull << 45));
       const size_t words = static_cast<size_t>(n) / 4;
       for (size_t i = 0; i < words; i++) {
         const uint32_t w = buf[i];
