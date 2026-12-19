@@ -547,5 +547,7 @@ loss is reported and the stream restarts once.
 
 ## 2026-12-19 — MT7922: transmit stream with a short delay
 - Soapy stream argument `tx_ahead=N` (GNU Radio: `stream_args`): writeStream takes samples only while no more than N wait. Needs mt-wifi-sdr's `MT7921_SDR_TX_AHEAD`.
-- With nothing on air (`evidence/mt7922/tx-latency/`), 5 MS/s, packets of 10,000 samples as fast as they are taken, a real-time client: at most about 7 ms from writeStream to the DAC with 4096,
-  about 33 without the argument; no gaps. GNU Radio with `tx_ahead=4096` and real-time scheduling: 3 s without a gap.
+- With nothing on air (`evidence/mt7922/tx-latency/`), packets of 10,000 samples as fast as they are taken, a real-time client: with 4096 at most about 7 ms from writeStream to the DAC at 5 MS/s
+  (about 33 without the argument), 12 at 2.5 and 30 at 1 MS/s (the measured 9.7, 15.6 and 34.0 ms include the switch-off); no gaps. GNU Radio with `tx_ahead=4096` and real-time scheduling:
+  3 s without a gap.
+- 2.5 MS/s is in the list of transmit rates.

@@ -29,8 +29,8 @@
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
-//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5805 MHz, 1 / 2 / 4 / 5
-//                MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
+//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5805 MHz, 50 kS/s
+//                to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
 //                with silence whenever nothing is written, until deactivateStream, which sends what is left first
 //                (SOAPY_SDR_END_BURST changes nothing), or until nothing was written for 10 s. SOAPY_SDR_UNDERFLOW from
@@ -39,7 +39,7 @@
 //                GNU Radio: from an output buffer that holds it) has no silence inside.
 //                Rate and gain count from the next start. Not while the RX stream is active.
 //                Stream argument tx_ahead=N, for a short delay: writeStream takes samples only while no more than N wait
-//                (2048 to 262144; 4096 is a good start). The card's own 24576 samples (4.9 ms at 5 MS/s) come on top. The client
+//                (2048 to 262144; 4096 is a good start). The card's own reserve (4.9 ms at 5 MS/s, 7.4 at 2.5, 16 at 1) comes on top. The client
 //                then has to come back in time, or silence goes out.
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
@@ -293,7 +293,7 @@ public:
         throw std::runtime_error("wsdr: one TX channel");
       if (_tx)
         throw std::runtime_error("wsdr: TX stream already open");
-      _tx_ahead = 0;
+      _tx_ahead = 262144;
       if (args.count("tx_ahead")) {
         const std::string &a = args.at("tx_ahead");
         char *end = nullptr;
@@ -596,7 +596,7 @@ public:
   }
   std::vector<double> listSampleRates(const int dir, const size_t) const override {
     if (dir != SOAPY_SDR_RX)
-      return _caps.tx ? std::vector<double>{1e6, 2e6, 4e6, 5e6} : std::vector<double>{};
+      return _caps.tx ? std::vector<double>{1e6, 2e6, 2.5e6, 4e6, 5e6} : std::vector<double>{};
     std::vector<double> v;
     for (int r = _caps.max_rate_sel; r >= _caps.min_rate_sel; r--)
       v.push_back(Receiver::rate_of(r));
@@ -702,7 +702,7 @@ private:
   std::unique_ptr<WsdrStream> _tx; // the TX stream
   double _tx_rate = 5e6;
   double _tx_gain = 0;
-  uint32_t _tx_ahead = 0; // stream argument tx_ahead
+  uint32_t _tx_ahead = 262144; // stream argument tx_ahead
   std::mutex _txm;                 // the TX stream's state, from here on
   std::atomic<bool> _tx_active{false};
   bool _tx_on = false;             // the transmitter is on (from the first writeStream)

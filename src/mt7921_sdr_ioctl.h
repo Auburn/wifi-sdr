@@ -90,13 +90,13 @@ struct mt7921_sdr_tx_result {
 				 * went off by itself, 0 the card does not answer (-EIO) */
 	__u32 gaps;		/* times silence went out between two samples written */
 	__u32 late;		/* samples more than 125 ns late */
-	__u32 ring_low;		/* fewest samples left in the card's buffer (of 24576) */
+	__u32 ring_low;		/* fewest samples left in the card's buffer (of 24576; fewer are kept there below 4.3 MS/s) */
 };
 #define MT7921_SDR_TX_START	_IOW('S', 10, __u32)
 /* For a short delay: how many samples may still wait when write() lets the next ones in, 2048 to 262144 (no limit, what every open()
- * starts with). The last sample of a write() is on the air at most TX_AHEAD + its own length + the card's 24576 samples after write()
- * returns. A writer that comes late leaves a gap sooner: at 5 MS/s give it a real-time priority, and at least 4096 (2048 leaves gaps).
- * At any time. -EINVAL else. */
+ * starts with). The last sample of a write() is on the air at most TX_AHEAD + its own length + what the card holds after write()
+ * returns: 24576 samples at 5 MS/s, 18432 at 2.5, 16384 at 1 (just after TX_START 24576 at every rate). A writer that comes late
+ * leaves a gap sooner: at 5 MS/s give it a real-time priority, and at least 4096 (2048 leaves gaps). At any time. -EINVAL else. */
 #define MT7921_SDR_TX_AHEAD	_IOW('S', 12, __u32)
 /* A signal while it waits cuts the stream off (-EINTR, results filled in). -EPIPE without a stream. */
 #define MT7921_SDR_TX_STOP	_IOR('S', 11, struct mt7921_sdr_tx_result)

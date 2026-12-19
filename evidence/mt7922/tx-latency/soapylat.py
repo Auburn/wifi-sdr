@@ -1,6 +1,6 @@
 # wifi-sdr evidence: stream argument tx_ahead, the delay from writeStream to the air, with NOTHING ON AIR: SDR mode up with SDR_TX=1 (else there is no TX channel),
 # then debugfs tx_dry=Y, checked before every step.  sudo SOAPY_SDR_PLUGIN_PATH=build-soapy python3 soapylat.py MT_WIFI_SDR_DIR
-# Packets of 2 ms as fast as writeStream takes them. Without gaps a sample goes out (samples after it) / rate before the end, and the end is at most 1.2 ms + the switch-off before
+# Packets of 2 ms as fast as writeStream takes them. Without gaps a sample goes out (samples after it) / rate before the end, and the end is at most 6150 samples + the switch-off before
 # deactivateStream returns, so the delays printed are too long by that.
 import importlib.util, os, re, subprocess, sys, time, numpy as np
 D='/sys/kernel/debug/mt7921_sdr/tx_dry'
@@ -14,19 +14,20 @@ bad=0
 def check(n,ok,*m):
     global bad; bad+=not ok; print(time.strftime('%T'),'ok  ' if ok else 'FAIL',n,*m,flush=True)
 good=T.quiet_cpus(); os.sched_setaffinity(0,good); print('CPUs',good,'load',open('/proc/loadavg').read().split()[0])
-dev=SoapySDR.Device('driver=wsdr,pid=0x0616'); dev.setSampleRate(SOAPY_SDR_TX,0,5e6); N=10000; x=np.zeros(2*N,np.float32)+.1
+dev=SoapySDR.Device('driver=wsdr,pid=0x0616'); N=10000; x=np.zeros(2*N,np.float32)+.1
 os.sched_setscheduler(0,os.SCHED_FIFO,os.sched_param(40))
-for ahead in (None,10000,4096):
-    dry(); st=dev.setupStream(SOAPY_SDR_TX,SOAPY_SDR_CF32,[0],{} if ahead is None else {'tx_ahead':str(ahead)}); dev.activateStream(st); t=[]; tot=0
-    while tot<15000000:
+check('2.5 MS/s listed',2.5e6 in dev.listSampleRates(SOAPY_SDR_TX,0))
+for rate,ahead,ring in ((5e6,None,24576),(5e6,10000,24576),(5e6,4096,24576),(2.5e6,4096,18432),(1e6,4096,16384)):
+    dry(); dev.setSampleRate(SOAPY_SDR_TX,0,rate); st=dev.setupStream(SOAPY_SDR_TX,SOAPY_SDR_CF32,[0],{} if ahead is None else {'tx_ahead':str(ahead)}); dev.activateStream(st); t=[]; tot=0
+    while tot<3*rate:
         k=0
         while k<N:
             r=dev.writeStream(st,[x[2*k:]],N-k,0,timeoutUs=500000).ret
             if r<0 and r!=SOAPY_SDR_TIMEOUT: sys.exit(f'writeStream {r}')
             k+=max(0,r)
         tot+=N; t.append((time.monotonic(),tot))
-    d=dev.deactivateStream(st); e=time.monotonic(); dev.closeStream(st); L=np.array([(e-(tot-c)/5e6-u)*1e3 for u,c in t[len(t)//4:]]); most=((131072 if ahead is None else ahead)+N+24576)/5e3; k=kern()
-    check(f'tx_ahead {ahead or "not set"}',d==0 and k==[1,tot,0] and L.max()<most+4,f'delay median {np.median(L):.1f}, worst {L.max():.1f} ms (at most {most:.1f} + about 3), [end, samples, gaps] {k}')
+    d=dev.deactivateStream(st); e=time.monotonic(); dev.closeStream(st); L=np.array([(e-(tot-c)/rate-u)*1e3 for u,c in t[len(t)//4:]]); most=((131072 if ahead is None else ahead)+N+ring)/rate*1e3; k=kern()
+    check(f'{rate/1e6:g} MS/s, tx_ahead {ahead or "not set"}',d==0 and k==[1,tot,0] and L.max()<most+1+6.2e6/rate,f'delay median {np.median(L):.1f}, worst {L.max():.1f} ms (at most {most:.1f} + {1+6.2e6/rate:.1f}), [end, samples, gaps] {k}')
 os.sched_setscheduler(0,os.SCHED_OTHER,os.sched_param(0))
 for v in ('100','262145','4096abc','','-1'):
     try: dev.closeStream(dev.setupStream(SOAPY_SDR_TX,SOAPY_SDR_CF32,[0],{'tx_ahead':v})); check(f'tx_ahead "{v}" refused',False)

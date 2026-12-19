@@ -155,9 +155,9 @@ void Receiver::tx_start(double rate, double gain_db, uint32_t ahead) {
   const uint64_t hz = static_cast<uint64_t>(kTxHz);
   // (fmin / fmax: NaN is 0)
   const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
-  const uint32_t r = static_cast<uint32_t>(std::lround(rate)), most = ahead ? ahead : 262144;
-  if (::ioctl(_mt_fd, MT7921_SDR_TX_AHEAD, &most) != 0 && ahead)
-    throw std::runtime_error(std::string("tx: limit of waiting samples: ") + std::strerror(errno));
+  const uint32_t r = static_cast<uint32_t>(std::lround(rate));
+  if (::ioctl(_mt_fd, MT7921_SDR_TX_AHEAD, &ahead) != 0 && ahead != 262144)
+    throw std::runtime_error(std::string("tx: limit of waiting samples: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has none yet" : std::strerror(errno)));
   if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (_caps.tx_gain_max > 0 && ::ioctl(_mt_fd, MT7921_SDR_TX_GAIN, &gain) != 0) ||
       ::ioctl(_mt_fd, MT7921_SDR_TX_START, &r) != 0)
     throw std::runtime_error(std::string("tx: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has no transmit stream yet" : std::strerror(errno)));
