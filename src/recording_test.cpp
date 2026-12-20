@@ -297,6 +297,7 @@ void test_mt() {
                                        cards({"0x7922"}) == V{kPidMt7922});
   check("mt_cards: both in one PC, either may be it", cards({"0x7961", "0x0616"}) == V{kPidMt7922, kPidMt7921} &&
                                                            cards({"0x0616", "0x7961"}) == V{kPidMt7922, kPidMt7921});
+  check("mt_cards: an MT7920 beside it doesn't count", cards({"0x7920", "0x7961"}) == V{kPidMt7921});
   check("mt_cards: no node, no card; no driver folder, the MT7922", mt_cards((d / "none").string(), (d / "drv").string()).empty() &&
                                                                         mt_cards((d / "node").string(), (d / "none").string()) == V{kPidMt7922});
   fs::remove_all(d);

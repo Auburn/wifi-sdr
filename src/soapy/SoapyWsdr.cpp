@@ -786,10 +786,9 @@ SoapySDR::KwargsList find_usb(const SoapySDR::Kwargs &args) {
 SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
   SoapySDR::KwargsList out = find_usb(args);
   // last: with an adapter plugged in, the MediaTek card is used only when asked for
-  if (!args.count("bus") && !args.count("port"))
-    for (const uint16_t card : mt_cards())
-      if (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == card)
-        out.push_back({{"driver", "wsdr"}, {"label", std::string(mt_chip(card).name) + " :: PCIe, SDR mode"}, {"pid", mt_chip(card).pid}});
+  const uint16_t card = mt_card_pid();
+  if (card && !args.count("bus") && !args.count("port") && (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == card))
+    out.push_back({{"driver", "wsdr"}, {"label", std::string(mt_chip(card).name) + " :: PCIe, SDR mode"}, {"pid", mt_chip(card).pid}});
   return out;
 }
 

@@ -60,8 +60,9 @@ inline int mt_band(const MtChip &c, double centre_hz) {
   return -1;
 }
 
-// The cards that may be the one in SDR mode, by the PCI ids of the cards the module drives; opens nothing. Empty: none. Both, if the PC
-// has both: the module runs only one of them, and Receiver::open refuses the other.
+// The card in SDR mode: kPidMt7922 or kPidMt7921. 0: none, or the PC has both and a program is using the one (receiver_mt7922.cpp).
+uint16_t mt_card_pid();
+// The cards that may be it, by the PCI ids of the cards the module drives (it runs only one); opens nothing
 inline std::vector<uint16_t> mt_cards(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
   std::error_code ec;
   if (!std::filesystem::exists(dev, ec))
@@ -69,8 +70,9 @@ inline std::vector<uint16_t> mt_cards(const std::string &dev = kMt7922Dev, const
   bool is21 = false, is22 = false;
   for (std::filesystem::directory_iterator it(driver, ec), end; !ec && it != end; it.increment(ec)) {
     std::string id;
-    if (std::getline(std::ifstream(it->path() / "device"), id))
-      (id == "0x7961" || id == "0x0608" ? is21 : is22) = true; // (0x0608: the MT7921K)
+    std::getline(std::ifstream(it->path() / "device"), id); // (others, as the MT7920: the module has no program for them)
+    is21 |= id == "0x7961" || id == "0x0608";               // (0x0608: the MT7921K)
+    is22 |= id == "0x0616" || id == "0x7922";
   }
   std::vector<uint16_t> v;
   if (is22 || !is21)
