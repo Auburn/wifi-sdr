@@ -177,6 +177,8 @@ Do not set it on a shared interpreter such as `python3` (every script would get 
 capability also ignores `LD_LIBRARY_PATH` / `LD_PRELOAD`): for those, give the user an rtprio limit instead
 (`/etc/security/limits.d`, e.g. `@audio - rtprio 20`).
 Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "The stream thread's priority").
+On a small board `WSDR_REST_US=1000` lets the receivers sleep 1 ms at a time and take the samples in batches: 2.6 instead of
+3.1 of 4 cores on a Celeron J4125 with an 8812BU and an MT7921 at 40 MS/s (with wsdr-studio's spectrum).
 
 **3. Pick a front end.**
 

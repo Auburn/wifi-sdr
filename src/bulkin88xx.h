@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "rest.h"
+
 namespace wsdr {
 
 // A cancelled transfer that did not reap in time: give it, and the buffer the kernel may still
@@ -90,6 +92,11 @@ public:
     while (_slots[i].busy) {
       // past the deadline, reap once more before giving up (the thread may have slept through it)
       const bool late = std::chrono::steady_clock::now() >= dl;
+      if (!late && rest_us()) {
+        if (ready())
+          break;
+        rx_rest();
+      }
       timeval tv{0, late ? 0 : 2000};
       const int rc = libusb_handle_events_timeout_completed(_ctx, &tv, nullptr);
       if (rc < 0 && rc != LIBUSB_ERROR_INTERRUPTED)
