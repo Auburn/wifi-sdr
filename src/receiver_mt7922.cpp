@@ -72,22 +72,6 @@ inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast
 
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
 
-uint16_t mt_card_pid() {
-  const std::vector<uint16_t> cards = mt_cards();
-  if (cards.size() < 2)
-    return cards.empty() ? 0 : cards[0];
-  const int fd = ::open(kMt7922Dev, O_RDWR | O_CLOEXEC);
-  if (fd < 0)
-    return 0;
-  mt7921_sdr_info info{};
-  const mt7921_sdr_gain top{1, 5, 0, 0}; // LNA step 5: only the MT7921 takes it (the worker sets the gain again before START)
-  uint16_t pid = 0;
-  if (::ioctl(fd, MT7921_SDR_INFO, &info) == 0 && !info.streaming)
-    pid = ::ioctl(fd, MT7921_SDR_GAIN, &top) == 0 ? kPidMt7921 : errno == EINVAL ? kPidMt7922 : 0;
-  ::close(fd);
-  return pid;
-}
-
 void Receiver::mt_open(uint16_t pid) {
   const MtChip &chip = mt_chip(pid);
   const uint16_t card = mt_card_pid();
@@ -560,7 +544,6 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 }
 
 #else
-uint16_t mt_card_pid() { return 0; }
 
 void Receiver::mt_open(uint16_t) { throw OpenError(OpenError::NotFound, "MT7922 / MT7921: Linux only"); }
 void Receiver::mt_worker() {}

@@ -40,7 +40,7 @@ under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and B
 Use mt-wifi-sdr 9084a3b or later: with older ones a busy host makes the card lose samples, and the Receiver restarts the stream.
 The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
 directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
-⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only; needs mt-wifi-sdr 0e40f0a or later. Through the Receiver 40 MS/s on both chains and
+⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only; needs mt-wifi-sdr 0e40f0a or later; not in a PC that also has an MT7922. Through the Receiver 40 MS/s on both chains and
 80 MS/s on one run without a loss, on a Celeron J4125 too. The Soapy module needs more CPU: there its DC removal (on by default) left 37 of 40 MS/s on two
 channels and 43 of 80 on one; switched off (`setDCOffsetMode`), 80 MS/s still gave 78. At 40 MS/s strong signals from outside the 40 MHz fold in
 (LOG 2026-12-20).

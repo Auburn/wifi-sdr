@@ -60,26 +60,22 @@ inline int mt_band(const MtChip &c, double centre_hz) {
   return -1;
 }
 
-// The card in SDR mode: kPidMt7922 or kPidMt7921. 0: none, or the PC has both and a program is using the one (receiver_mt7922.cpp).
-uint16_t mt_card_pid();
-// The cards that may be it, by the PCI ids of the cards the module drives (it runs only one); opens nothing
-inline std::vector<uint16_t> mt_cards(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
+// The card in SDR mode: kPidMt7922, kPidMt7921, or 0 (none). By the PCI ids of the cards the module drives; opens nothing. The module runs
+// one card and doesn't say which: in a PC with both, it is taken for the MT7922, so the MT7921 can't be used there.
+inline uint16_t mt_card_pid(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
   std::error_code ec;
   if (!std::filesystem::exists(dev, ec))
-    return {};
-  bool is21 = false, is22 = false;
+    return 0;
+  uint16_t pid = kPidMt7922;
   for (std::filesystem::directory_iterator it(driver, ec), end; !ec && it != end; it.increment(ec)) {
     std::string id;
-    std::getline(std::ifstream(it->path() / "device"), id); // (others, as the MT7920: the module has no program for them)
-    is21 |= id == "0x7961" || id == "0x0608";               // (0x0608: the MT7921K)
-    is22 |= id == "0x0616" || id == "0x7922";
+    std::getline(std::ifstream(it->path() / "device"), id);
+    if (id == "0x0616" || id == "0x7922")
+      return kPidMt7922;
+    if (id == "0x7961" || id == "0x0608") // (0x0608: the MT7921K)
+      pid = kPidMt7921;
   }
-  std::vector<uint16_t> v;
-  if (is22 || !is21)
-    v.push_back(kPidMt7922);
-  if (is21)
-    v.push_back(kPidMt7921);
-  return v;
+  return pid;
 }
 
 } // namespace wsdr
