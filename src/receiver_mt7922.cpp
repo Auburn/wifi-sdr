@@ -24,6 +24,7 @@
 // that was ~320 ms. Either way a new gen. A grid sweep's step is tuned as soon as the one before has ended, and what the
 // card sends until its slot starts is thrown away. A sweep step outside the bands is an Error for its time, then the next.
 #include "receiver.h"
+#include "rest.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -409,12 +410,14 @@ void Receiver::mt_worker() {
     bool lost = false;
     const auto t_start = clk::now();
     auto t_data = t_start;
-    bool step_done = false;
+    bool step_done = false, behind = false; // (behind: the last read left samples waiting)
     while (_active && !_restart && !step_done) {
       if (step >= 0 && !grid && clk::now() - t_start >= std::chrono::duration<double>(dwell_s)) {
         step_done = true;
         break;
       }
+      if (!gapped && step < 0 && !behind)
+        rx_rest();
       pollfd p{_mt_fd, POLLIN, 0};
       const int pr = ::poll(&p, 1, 50);
       if (pr < 0 && errno != EINTR) {
@@ -444,6 +447,7 @@ void Receiver::mt_worker() {
       t_data = clk::now();
       const double arrival = steady_now(); // (before INFO: a pause between the two then makes no stamp late)
       got += static_cast<uint64_t>(n);
+      behind = static_cast<size_t>(n) == buf.size() * 4;
       if (gapped) {
         uint32_t now = 0;
         if (::ioctl(_mt_fd, MT7921_SDR_BREAKS, &now) != 0 || now != piece)
@@ -482,7 +486,7 @@ void Receiver::mt_worker() {
         if (fill == kBank) {
           fill = 0;
           if (!gapped) {
-            at = cc.stamp(steady_now(), 0, 0);
+            at = cc.stamp(arrival, static_cast<double>(words - 1 - i) / (both ? 2 : 1) / fs * 1e6, 0); // (less what came after it)
           } else { // a bank follows the one before; a piece's first by its arrival (what came after it took its time too)
             at += bank_s;
             if (fresh)
