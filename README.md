@@ -37,11 +37,12 @@ the chip cannot close that gap: the chip's CPU and its USB DMA cannot use the sa
 (FINDINGS "One master per ring bank").
 ⁴ Through `wsdr::Receiver` (`--pid 0x0616`; `src/receiver_mt7922.cpp`) and the Soapy module (`pid=0x0616`): an internal M.2 card in SDR mode
 under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and Bluetooth until switched back.
-Use mt-wifi-sdr 9084a3b or later: with older ones a busy host makes the card lose samples, and the Receiver restarts the stream.
+Use mt-wifi-sdr 0228e70 or later: older ones refuse centres between 5850 and 5925 MHz (the MT7921: above 5850), which ends the Receiver with an error, and the MT7922 hears nothing at some centres from 5806 to 5850. Before 9084a3b
+a busy host also makes the card lose samples, and the Receiver restarts the stream.
 The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B; where only one chain streams, at 80 and 160 MS/s, `RxSettings::chain`
 picks it and it comes as path A; a SoapySDR stream of channel 1 alone does that by itself); the tools that open adapters
 directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
-⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only; needs mt-wifi-sdr 0e40f0a or later; not in a PC that also has an MT7922. Through the Receiver 40 MS/s on both chains and
+⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only, up to 5945 MHz; mt-wifi-sdr as above; not in a PC that also has an MT7922. Through the Receiver 40 MS/s on both chains and
 80 MS/s on one run without a loss, on a Celeron J4125 too. The Soapy module needs more CPU: there its DC removal (on by default) left 37 of 40 MS/s on two
 channels and 43 of 80 on one; switched off (`setDCOffsetMode`), 80 MS/s still gave 78. At 40 MS/s strong signals from outside the 40 MHz fold in
 (LOG 2026-12-20).

@@ -568,3 +568,7 @@ loss is reported and the stream restarts once.
   (before: zeros at 80 MS/s); of both channels, chain 0 as before. `wsdr_rxtest --chain 1`. Which chain hears better varies by several dB (mt-wifi-sdr ROADMAP D).
 - All adapters: when the Receiver restarts a stream after a fault (samples lost on the card, for one), `readStream` now returns `SOAPY_SDR_OVERFLOW` before the first samples after it. A restart
   after a setting the client changed is not reported, as before.
+
+## 2026-12-20 — MediaTek: 5 GHz up to 5945 MHz
+- Centres up to 5945 MHz on the MT7921 and without the gap at 5850-5925 on the MT7922; needs mt-wifi-sdr 0228e70 (older modules refuse them, and the Receiver ends with an error). On both cards 5855 to
+  5945 MHz streamed at 40 and 80 MS/s without a loss, and analog video at 5806 MHz came in on frequency from every centre tried (mt-wifi-sdr FINDINGS "The top of 5 GHz"). Nothing sent above 5850 received yet.

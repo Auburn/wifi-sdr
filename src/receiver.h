@@ -329,7 +329,7 @@ public:
   }
   // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz (except while
   // RxSettings::max_shift_hz keeps another centre: BankMeta::centre_hz is the run's own).
-  // mt: a MediaTek card (mt_pid(RxCaps::pid)), up to 6440 MHz (the MT7921 gives an Error above 5850); the Realtek
+  // mt: a MediaTek card (mt_pid(RxCaps::pid)), up to 6440 MHz (the MT7921 gives an Error above 5945); the Realtek
   // chips stop at 6165.
   static double centre_for(const RxSettings &s, bool cu, bool mt = false) {
     return centre_of(channel_for(s.freq, width_of(s, cu), mt));
