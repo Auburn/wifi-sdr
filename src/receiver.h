@@ -247,14 +247,16 @@ public:
   bool is_open() const { return _open; }
   RxCaps caps() const { return _caps; }
 
-  // Transmit stream, MT7922 only, and only if RxCaps::tx: its module holds it to kTxHz, for tests the owner has approved. Not
-  // while receiving (stop() first). Between tx_start and tx_stop the transmitter is on: what tx_write gets goes out as it comes,
+  // Transmit stream, MT7922 only, and only if RxCaps::tx: its module holds it to tx_frequencies(), for tests the owner has approved.
+  // Not while receiving (stop() first). Between tx_start and tx_stop the transmitter is on: what tx_write gets goes out as it comes,
   // up to 57 ms later at 5 MS/s, and silence while there is nothing. gain_db: 0 (the lowest power) to RxCaps::tx_gain_max, clamped;
-  // measured with samples up to 1/4 of full scale. tx_start throws std::invalid_argument for a rate out of range,
-  // std::runtime_error when it can't transmit.
+  // measured with samples up to 1/4 of full scale. tx_start throws std::invalid_argument for a rate out of range or a
+  // frequency not in the list, std::runtime_error when it can't transmit.
   // ahead: for a short delay, how many samples may still wait when tx_write takes the next ones, 2048 to 262144 (no limit;
   // a module without MT7921_SDR_TX_AHEAD takes only that).
-  void tx_start(double rate, double gain_db = 0, uint32_t ahead = 262144);
+  // freq: one of tx_frequencies(), Hz; a module from before 2026-12-20 takes only kTxHz, so the others throw there.
+  void tx_start(double rate, double gain_db = 0, uint32_t ahead = 262144, double freq = kTxHz);
+  std::vector<double> tx_frequencies() const; // Hz; empty: this one doesn't transmit
   // Interleaved int16 I, Q, n samples: how many were taken (at most 131072), 0 after timeout_us, or -1: the stream has ended by
   // itself and the transmitter is off, unless the card failed; tx_stop() tells why, then tx_start() again.
   long tx_write(const int16_t *iq, size_t n, long timeout_us);

@@ -145,14 +145,21 @@ void Receiver::mt_open() {
   _st.state = RxState::Closed;
 }
 
-void Receiver::tx_start(double rate, double gain_db, uint32_t ahead) {
+std::vector<double> Receiver::tx_frequencies() const {
+  return _caps.tx ? std::vector<double>{5745e6, 5765e6, 5785e6, kTxHz, 5825e6} : std::vector<double>{};
+}
+
+void Receiver::tx_start(double rate, double gain_db, uint32_t ahead, double freq) {
   if (!(rate >= kTxMinRate && rate <= kTxMaxRate))
     throw std::invalid_argument("tx: 50 kS/s to 5.85 MS/s");
   if (_mt_fd < 0 || !_caps.tx)
     throw std::runtime_error("tx: transmit is not available (an MT7922 with transmit allowed: SDR_TX=1 tools/sdr-up.sh)");
   if (_active)
     throw std::runtime_error("tx: stop the receive stream first");
-  const uint64_t hz = static_cast<uint64_t>(kTxHz);
+  const auto allowed = tx_frequencies();
+  if (std::find(allowed.begin(), allowed.end(), freq) == allowed.end())
+    throw std::invalid_argument("tx: 5745, 5765, 5785, 5805 or 5825 MHz");
+  const uint64_t hz = static_cast<uint64_t>(freq);
   // (fmin / fmax: NaN is 0)
   const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
   const uint32_t r = static_cast<uint32_t>(std::lround(rate));
@@ -160,7 +167,9 @@ void Receiver::tx_start(double rate, double gain_db, uint32_t ahead) {
     throw std::runtime_error(std::string("tx: limit of waiting samples: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has none yet" : std::strerror(errno)));
   if (::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) != 0 || (_caps.tx_gain_max > 0 && ::ioctl(_mt_fd, MT7921_SDR_TX_GAIN, &gain) != 0) ||
       ::ioctl(_mt_fd, MT7921_SDR_TX_START, &r) != 0)
-    throw std::runtime_error(std::string("tx: ") + (errno == ENOTTY ? "this mt-wifi-sdr module has no transmit stream yet" : std::strerror(errno)));
+    throw std::runtime_error(std::string("tx: ") + (errno == ENOTTY   ? "this mt-wifi-sdr module has no transmit stream yet"
+                                                 : errno == ERANGE ? "this mt-wifi-sdr module is too old for " + std::to_string(hz / 1000000) + " MHz"
+                                                                   : std::strerror(errno)));
 }
 
 long Receiver::tx_write(const int16_t *iq, size_t n, long timeout_us) {
@@ -556,7 +565,8 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
 
 void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
 void Receiver::mt_worker() {}
-void Receiver::tx_start(double, double, uint32_t) { throw std::runtime_error("tx: MT7922 on Linux only"); }
+std::vector<double> Receiver::tx_frequencies() const { return {}; }
+void Receiver::tx_start(double, double, uint32_t, double) { throw std::runtime_error("tx: MT7922 on Linux only"); }
 long Receiver::tx_write(const int16_t *, size_t, long) { return -1; }
 TxResult Receiver::tx_stop() { return {}; }
 double Receiver::applied_gain_db(const RxSettings &s) const {
