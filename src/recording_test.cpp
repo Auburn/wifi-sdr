@@ -282,16 +282,23 @@ void test_mt() {
   }
   check("mt_chip: highest gain", std::abs(a.gain_max() - 41.3) < 1e-9 && std::abs(b.gain_max() - 47.8) < 1e-9);
   const fs::path d = fs::temp_directory_path() / ("wsdr_mt_" + std::to_string(std::rand()));
-  const auto card = [&](const char *id) {
+  const auto cards = [&](std::vector<const char *> ids) {
     fs::remove_all(d);
-    fs::create_directories(d / "drv" / "0000:03:00.0");
+    fs::create_directories(d / "drv");
     std::ofstream(d / "node") << "";
-    std::ofstream(d / "drv" / "0000:03:00.0" / "device") << id << "\n";
-    return mt_card_pid((d / "node").string(), (d / "drv").string());
+    for (size_t i = 0; i < ids.size(); i++) {
+      fs::create_directory(d / "drv" / std::to_string(i));
+      std::ofstream(d / "drv" / std::to_string(i) / "device") << ids[i] << "\n";
+    }
+    return mt_cards((d / "node").string(), (d / "drv").string());
   };
-  check("mt_card_pid: by the PCI id", card("0x7961") == kPidMt7921 && card("0x0608") == kPidMt7921 && card("0x0616") == kPidMt7922 && card("0x7922") == kPidMt7922);
-  check("mt_card_pid: no node, no card; no driver folder, the MT7922", mt_card_pid((d / "none").string(), (d / "drv").string()) == 0 &&
-                                                                           mt_card_pid((d / "node").string(), (d / "none").string()) == kPidMt7922);
+  using V = std::vector<uint16_t>;
+  check("mt_cards: by the PCI id", cards({"0x7961"}) == V{kPidMt7921} && cards({"0x0608"}) == V{kPidMt7921} && cards({"0x0616"}) == V{kPidMt7922} &&
+                                       cards({"0x7922"}) == V{kPidMt7922});
+  check("mt_cards: both in one PC, either may be it", cards({"0x7961", "0x0616"}) == V{kPidMt7922, kPidMt7921} &&
+                                                           cards({"0x0616", "0x7961"}) == V{kPidMt7922, kPidMt7921});
+  check("mt_cards: no node, no card; no driver folder, the MT7922", mt_cards((d / "none").string(), (d / "drv").string()).empty() &&
+                                                                        mt_cards((d / "node").string(), (d / "none").string()) == V{kPidMt7922});
   fs::remove_all(d);
 }
 

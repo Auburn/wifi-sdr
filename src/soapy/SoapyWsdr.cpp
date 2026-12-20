@@ -29,7 +29,7 @@
 //                min(rate, 8.8 / 4.8 MHz), the flat part of those filters (notes/usb2-bandwidth-ideas.md)
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
-//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
+//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (mt_chip.h)
 //                transmits, if its module allows it (Receiver::tx_start): one TX channel at 2422, 2437, 2452, 5745, 5765, 5785, 5805
 //                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
@@ -698,6 +698,8 @@ private:
       SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.3f MHz is %.0f kHz from the nearest centre; the band edge on that "
                      "side is aliased%s", n.freq / 1e6, shift / 1e3,
                      Receiver::in_reach(n, _caps.cu, mt()) ? "" : " (outside the capture)");
+    if (mt() && n.freq != _warned.freq && mt_band(mt_chip(_caps.pid), n.freq - shift) < 0) // (the Receiver waits: readStream only times out)
+      SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %.3f MHz is outside the %s's bands: no samples until the next frequency", n.freq / 1e6, _caps.chip.c_str());
     _warned = n;
   }
 
@@ -784,9 +786,10 @@ SoapySDR::KwargsList find_usb(const SoapySDR::Kwargs &args) {
 SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
   SoapySDR::KwargsList out = find_usb(args);
   // last: with an adapter plugged in, the MediaTek card is used only when asked for
-  const uint16_t card = mt_card_pid();
-  if (card && !args.count("bus") && !args.count("port") && (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == card))
-    out.push_back({{"driver", "wsdr"}, {"label", std::string(mt_chip(card).name) + " :: PCIe, SDR mode"}, {"pid", card == kPidMt7921 ? "0x7961" : "0x0616"}});
+  if (!args.count("bus") && !args.count("port"))
+    for (const uint16_t card : mt_cards())
+      if (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == card)
+        out.push_back({{"driver", "wsdr"}, {"label", std::string(mt_chip(card).name) + " :: PCIe, SDR mode"}, {"pid", mt_chip(card).pid}});
   return out;
 }
 

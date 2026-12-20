@@ -556,7 +556,7 @@ loss is reported and the stream restarts once.
 - The Receiver and the Soapy module take the MT7921 (`pid=0x7961`) under the same mt-wifi-sdr module: 40 and 80 MS/s, 2.4 and 5 GHz, a sixth LNA step, no 160 MS/s, no
   transmitting. What differs from the MT7922 is in `src/mt_chip.h`; the card is told apart by its PCI id, and asking for the other one's pid is refused.
 - On the card (a Celeron J4125), `wsdr_rxtest`: 40 MS/s on both chains and 80 MS/s on one, retune, band change, sweep, gain steps, AGC, 6 GHz refused: no loss, no restart. The Soapy
-  module can't keep up there with DC removal on; the same with a simulated card, while the desk PC does every rate with a third of a core. 
+  module can't keep up there with DC removal on; the same with a simulated card, while the desk PC does every rate with a third of a core.
 - Soapy on the card, 40 MS/s on both channels, gain 25 and 40: a Wi-Fi channel 11 network is at 2462 MHz from centres 2447, 2457 and 2467, its carrier 22-24 kHz off each time, and its
-  beacons say channel 11. Gain: the driver got the right LNA and LPF step at 8 settings, and the noise rises at the top. With DC removal off, 80 MS/s gave 78 on that Celeron.
+  beacons say channel 11. Gain: the driver got the right LNA and LPF step at 8 settings, and the noise rises at the top. With DC removal off, 80 MS/s gave 78 on that Celeron. A client that can't keep up gets samples from before a change for up to about 0.7 s.
 - Strong signals outside the 40 MHz fold in: "2452 MHz" at centres 2437 and 2447 was a network whose beacons say channel 1 (2412 MHz). Don't take one centre as proof of a channel.

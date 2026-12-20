@@ -74,11 +74,11 @@ inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast
 
 void Receiver::mt_open(uint16_t pid) {
   const MtChip &chip = mt_chip(pid);
-  const uint16_t card = mt_card_pid();
-  if (card && card != pid) {
+  const std::vector<uint16_t> cards = mt_cards();
+  if (!cards.empty() && std::count(cards.begin(), cards.end(), pid) == 0) {
     set_state(RxState::Closed);
-    throw OpenError(OpenError::NotFound, std::string("no ") + chip.name + ": the card in SDR mode is an " + mt_chip(card).name +
-                                             (card == kPidMt7921 ? " (pid 0x7961)" : " (pid 0x0616)"));
+    throw OpenError(OpenError::NotFound, std::string("no ") + chip.name + ": the card in SDR mode is an " + mt_chip(cards[0]).name + " (pid " +
+                                             mt_chip(cards[0]).pid + ")");
   }
   const int fd = ::open(kMt7922Dev, O_RDWR | O_CLOEXEC);
   if (fd < 0) {

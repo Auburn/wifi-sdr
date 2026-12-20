@@ -15,7 +15,7 @@
 namespace wsdr {
 
 struct MtChip {
-  uint16_t pid;
+  const char *pid; // as the tools and Soapy take it
   const char *name;
   struct Band {
     double lo, hi; // MHz, of the hardware centre
@@ -31,9 +31,9 @@ struct MtChip {
 inline const MtChip &mt_chip(uint16_t pid) {
   // Measured with a radiated CW at 5805 and 6145 MHz on both chains (mt-wifi-sdr evidence/2026-12-18-gaincal): LNA steps
   // within 1-3 dB between chains and bands, LPF 1.9 dB a step within 0.2 dB.
-  static const MtChip mt7922{kPidMt7922, "MT7922", {{2390, 2500}, {5150, 5850}, {5925, 6440}}, {0, 7.6, 13.4, 20.2, 26.1}, 1.9};
+  static const MtChip mt7922{"0x0616", "MT7922", {{2390, 2500}, {5150, 5850}, {5925, 6440}}, {0, 7.6, 13.4, 20.2, 26.1}, 1.9};
   // Measured with access points' beacons at 2412 and 5745 MHz (mt-wifi-sdr evidence/2026-12-20-mt7921), LNA 5 on chain 0 only.
-  static const MtChip mt7921{kPidMt7921, "MT7921", {{2390, 2500}, {5150, 5850}}, {0, 8.1, 14.1, 19.8, 26.4, 32.2}, 1.95};
+  static const MtChip mt7921{"0x7961", "MT7921", {{2390, 2500}, {5150, 5850}}, {0, 8.1, 14.1, 19.8, 26.4, 32.2}, 1.95};
   return pid == kPidMt7921 ? mt7921 : mt7922;
 }
 
@@ -60,17 +60,24 @@ inline int mt_band(const MtChip &c, double centre_hz) {
   return -1;
 }
 
-// Which card is in SDR mode: kPidMt7922, kPidMt7921, or 0 (none). By the PCI id of the card the module drives; opens nothing.
-inline uint16_t mt_card_pid(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
+// The cards that may be the one in SDR mode, by the PCI ids of the cards the module drives; opens nothing. Empty: none. Both, if the PC
+// has both: the module runs only one of them, and nothing here tells which.
+inline std::vector<uint16_t> mt_cards(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
   std::error_code ec;
   if (!std::filesystem::exists(dev, ec))
-    return 0;
+    return {};
+  bool is21 = false, is22 = false;
   for (std::filesystem::directory_iterator it(driver, ec), end; !ec && it != end; it.increment(ec)) {
     std::string id;
-    if (std::getline(std::ifstream(it->path() / "device"), id) && (id == "0x7961" || id == "0x0608")) // (0x0608: the MT7921K)
-      return kPidMt7921;
+    if (std::getline(std::ifstream(it->path() / "device"), id))
+      (id == "0x7961" || id == "0x0608" ? is21 : is22) = true; // (0x0608: the MT7921K)
   }
-  return kPidMt7922;
+  std::vector<uint16_t> v;
+  if (is22 || !is21)
+    v.push_back(kPidMt7922);
+  if (is21)
+    v.push_back(kPidMt7921);
+  return v;
 }
 
 } // namespace wsdr
