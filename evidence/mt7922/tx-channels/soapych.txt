@@ -54,3 +54,70 @@ all pass
 01:19:23 ok   nan MHz refused, still 5765 wsdr: transmits at 5745, 5765, 5785, 5805 or 5825 MHz only
 01:19:24 ok   receiving at 5500 MHz afterwards; TX frequency kept 29310976 samples
 all pass
+
+# 2026-12-20, with the 2.4 GHz channels; old: mt-wifi-sdr c331acb
+== new module
+08:53:18 ok   default 5805 MHz, eight offered
+08:53:18 ok   default: stream 2621440 samples, 5805000 kHz
+08:53:19 ok   2422 MHz: stream 2621440 samples, 2422000 kHz
+08:53:19 ok   2437 MHz: stream 2621440 samples, 2437000 kHz
+08:53:20 ok   2452 MHz: stream 2621440 samples, 2452000 kHz
+08:53:21 ok   5745 MHz: stream 2621440 samples, 5745000 kHz
+08:53:21 ok   5765 MHz: stream 2621440 samples, 5765000 kHz
+08:53:22 ok   5785 MHz: stream 2621440 samples, 5785000 kHz
+08:53:22 ok   5805 MHz: stream 2621440 samples, 5805000 kHz
+08:53:23 ok   5825 MHz: stream 2621440 samples, 5825000 kHz
+08:53:23 ok   5825 MHz: stream 2621440 samples, 5825000 kHz
+08:53:24 ok   5805 MHz: stream 2621440 samples, 5805000 kHz
+08:53:24 ok   5785 MHz: stream 2621440 samples, 5785000 kHz
+08:53:25 ok   5765 MHz: stream 2621440 samples, 5765000 kHz
+08:53:26 ok   5745 MHz: stream 2621440 samples, 5745000 kHz
+08:53:26 ok   2452 MHz: stream 2621440 samples, 2452000 kHz
+08:53:27 ok   2437 MHz: stream 2621440 samples, 2437000 kHz
+08:53:27 ok   2422 MHz: stream 2621440 samples, 2422000 kHz
+08:53:27 ok   5180 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   5744 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   5765.1 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   5800 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   5845 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   2412 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   0 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:27 ok   nan MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:28 ok   receiving at 5500 MHz afterwards; TX frequency kept 28729344 samples
+08:53:30 ok   GNU Radio at 5785 MHz [1, 10000000, 0] 5785000 kHz
+all pass
+== old module
+08:53:39 ok   default 5805 MHz, eight offered
+08:53:40 ok   default: stream 2621440 samples, 5805000 kHz
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2422 MHz
+08:53:40 ok   2422 MHz refused by the old module errno -2
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2437 MHz
+08:53:40 ok   2437 MHz refused by the old module errno -2
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2452 MHz
+08:53:40 ok   2452 MHz refused by the old module errno -2
+08:53:41 ok   5745 MHz: stream 2621440 samples, 5745000 kHz
+08:53:41 ok   5765 MHz: stream 2621440 samples, 5765000 kHz
+08:53:42 ok   5785 MHz: stream 2621440 samples, 5785000 kHz
+08:53:42 ok   5805 MHz: stream 2621440 samples, 5805000 kHz
+08:53:43 ok   5825 MHz: stream 2621440 samples, 5825000 kHz
+08:53:43 ok   5825 MHz: stream 2621440 samples, 5825000 kHz
+08:53:44 ok   5805 MHz: stream 2621440 samples, 5805000 kHz
+08:53:44 ok   5785 MHz: stream 2621440 samples, 5785000 kHz
+08:53:45 ok   5765 MHz: stream 2621440 samples, 5765000 kHz
+08:53:46 ok   5745 MHz: stream 2621440 samples, 5745000 kHz
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2452 MHz
+08:53:46 ok   2452 MHz refused by the old module errno -2
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2437 MHz
+08:53:46 ok   2437 MHz refused by the old module errno -2
+[ERROR] wsdr: tx: this mt-wifi-sdr module is too old for 2422 MHz
+08:53:46 ok   2422 MHz refused by the old module errno -2
+08:53:46 ok   5180 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   5744 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   5765.1 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   5800 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   5845 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   2412 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   0 MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:46 ok   nan MHz refused, still 5765 wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only
+08:53:47 ok   receiving at 5500 MHz afterwards; TX frequency kept 28958720 samples
+all pass

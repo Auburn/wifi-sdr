@@ -93,7 +93,7 @@ packet receivers or as a `txdemo` test source. Of the Jaguar1 parts only the RTL
 
 The Realtek chips have no arbitrary-IQ transmit path (see `notes/tx-feasibility.md`). The MT7922 can send any I/Q, continuously or as
 packets with silence between them (`Receiver::tx_start`, and a TX channel in the Soapy module; `tools/soapy_tx.py`): 50 kS/s to 5.85 MS/s.
-It needs an mt-wifi-sdr with `MT7921_SDR_TX_START`, whose kernel module allows only 5745, 5765, 5785, 5805 (the default) and 5825 MHz (before 2026-12-20: 5805 only), from the lowest power (the default) to 9.5 dB above it, and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
+It needs an mt-wifi-sdr with `MT7921_SDR_TX_START`, whose kernel module allows only 2422, 2437, 2452, 5745, 5765, 5785, 5805 (the default) and 5825 MHz (older ones fewer), from the lowest power (the default) to 9.5 dB above it (measured at 5805 MHz), and only when loaded with `SDR_TX=1 tools/sdr-up.sh`. For approved tests.
 
 ## Front ends
 

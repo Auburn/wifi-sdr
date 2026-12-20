@@ -146,7 +146,7 @@ void Receiver::mt_open() {
 }
 
 std::vector<double> Receiver::tx_frequencies() const {
-  return _caps.tx ? std::vector<double>{5745e6, 5765e6, 5785e6, kTxHz, 5825e6} : std::vector<double>{};
+  return _caps.tx ? std::vector<double>{2422e6, 2437e6, 2452e6, 5745e6, 5765e6, 5785e6, kTxHz, 5825e6} : std::vector<double>{};
 }
 
 void Receiver::tx_start(double rate, double gain_db, uint32_t ahead, double freq) {
@@ -158,7 +158,7 @@ void Receiver::tx_start(double rate, double gain_db, uint32_t ahead, double freq
     throw std::runtime_error("tx: stop the receive stream first");
   const auto allowed = tx_frequencies();
   if (std::find(allowed.begin(), allowed.end(), freq) == allowed.end())
-    throw std::invalid_argument("tx: 5745, 5765, 5785, 5805 or 5825 MHz");
+    throw std::invalid_argument("tx: 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz");
   const uint64_t hz = static_cast<uint64_t>(freq);
   // (fmin / fmax: NaN is 0)
   const uint32_t gain = static_cast<uint32_t>(std::lround(std::fmin(std::fmax(gain_db, 0.0), _caps.tx_gain_max) / kTxGainMax * kTxGainSteps));
