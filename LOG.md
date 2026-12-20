@@ -551,3 +551,7 @@ loss is reported and the stream restarts once.
   (about 33 without the argument), 12 at 2.5 and 30 at 1 MS/s (the measured 9.7, 15.6 and 34.0 ms include the switch-off); no gaps. GNU Radio with `tx_ahead=4096` and real-time scheduling:
   3 s without a gap.
 - 2.5 MS/s is in the list of transmit rates.
+
+## 2026-12-20 — MT7921
+- The Receiver and the Soapy module take the MT7921 (`pid=0x7961`) under the same mt-wifi-sdr module: 40 and 80 MS/s, 2.4 and 5 GHz, a sixth LNA step, no 160 MS/s, no
+  transmitting. What differs from the MT7922 is in `src/mt_chip.h`; the card is told apart by its PCI id, and asking for the other one's pid is refused. Offline tests only, not yet run on the card.
