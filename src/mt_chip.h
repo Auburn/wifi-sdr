@@ -61,7 +61,7 @@ inline int mt_band(const MtChip &c, double centre_hz) {
 }
 
 // The cards that may be the one in SDR mode, by the PCI ids of the cards the module drives; opens nothing. Empty: none. Both, if the PC
-// has both: the module runs only one of them, and nothing here tells which.
+// has both: the module runs only one of them, and Receiver::open refuses the other.
 inline std::vector<uint16_t> mt_cards(const std::string &dev = kMt7922Dev, const std::string &driver = "/sys/bus/pci/drivers/mt7921e") {
   std::error_code ec;
   if (!std::filesystem::exists(dev, ec))

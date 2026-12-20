@@ -75,11 +75,13 @@ inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast
 void Receiver::mt_open(uint16_t pid) {
   const MtChip &chip = mt_chip(pid);
   const std::vector<uint16_t> cards = mt_cards();
-  if (!cards.empty() && std::count(cards.begin(), cards.end(), pid) == 0) {
+  const auto refuse = [&](uint16_t card) {
     set_state(RxState::Closed);
-    throw OpenError(OpenError::NotFound, std::string("no ") + chip.name + ": the card in SDR mode is an " + mt_chip(cards[0]).name + " (pid " +
-                                             mt_chip(cards[0]).pid + ")");
-  }
+    throw OpenError(OpenError::NotFound, std::string("no ") + chip.name + ": the card in SDR mode is an " + mt_chip(card).name + " (pid " +
+                                             mt_chip(card).pid + ")");
+  };
+  if (!cards.empty() && std::count(cards.begin(), cards.end(), pid) == 0)
+    refuse(cards[0]);
   const int fd = ::open(kMt7922Dev, O_RDWR | O_CLOEXEC);
   if (fd < 0) {
     const int e = errno;
@@ -96,6 +98,14 @@ void Receiver::mt_open(uint16_t pid) {
     ::close(fd);
     set_state(RxState::Closed);
     throw std::runtime_error(std::string(kMt7922Dev) + ": INFO failed: " + std::strerror(e));
+  }
+  if (cards.size() > 1 && !info.streaming) { // both cards in this PC: only the MT7921 takes LNA step 5 (the worker sets the gain again before START)
+    const mt7921_sdr_gain top{1, 5, 0, 0};
+    const uint16_t card = ::ioctl(fd, MT7921_SDR_GAIN, &top) == 0 ? kPidMt7921 : errno == EINVAL ? kPidMt7922 : pid;
+    if (card != pid) {
+      ::close(fd);
+      refuse(card);
+    }
   }
   _mt_fd = fd;
   _caps = {};
