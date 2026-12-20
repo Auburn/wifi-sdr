@@ -29,7 +29,7 @@
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
-//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5745, 5765, 5785, 5805
+//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 2422, 2437, 2452, 5745, 5765, 5785, 5805
 //                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
 //                with silence whenever nothing is written, until deactivateStream, which sends what is left first
@@ -553,7 +553,7 @@ public:
           _tx_hz = hz;
           return;
         }
-      throw std::runtime_error("wsdr: transmits at 5745, 5765, 5785, 5805 or 5825 MHz only");
+      throw std::runtime_error("wsdr: transmits at 2422, 2437, 2452, 5745, 5765, 5785, 5805 or 5825 MHz only");
     }
     update([&](RxSettings &s) { s.freq = frequency; });
   }

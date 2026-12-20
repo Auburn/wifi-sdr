@@ -254,7 +254,7 @@ public:
   // frequency not in the list, std::runtime_error when it can't transmit.
   // ahead: for a short delay, how many samples may still wait when tx_write takes the next ones, 2048 to 262144 (no limit;
   // a module without MT7921_SDR_TX_AHEAD takes only that).
-  // freq: one of tx_frequencies(), Hz; a module from before 2026-12-20 takes only kTxHz, so the others throw there.
+  // freq: one of tx_frequencies(), Hz; an older module takes fewer of them (kTxHz always), and the others throw there.
   void tx_start(double rate, double gain_db = 0, uint32_t ahead = 262144, double freq = kTxHz);
   std::vector<double> tx_frequencies() const; // Hz; empty: this one doesn't transmit
   // Interleaved int16 I, Q, n samples: how many were taken (at most 131072), 0 after timeout_us, or -1: the stream has ended by

@@ -1,7 +1,7 @@
-# wifi-sdr evidence: the TX channel of the Soapy module at 5745 to 5825 MHz, with NOTHING ON AIR: SDR mode up with SDR_TX=1 (else there is no TX channel), then debugfs tx_dry=Y,
-# checked before every stream.   sudo SOAPY_SDR_PLUGIN_PATH=build-soapy python3 soapych.py new|old      old: an mt-wifi-sdr module that allows 5805 MHz only
+# wifi-sdr evidence: the TX channel of the Soapy module at 2422 to 2452 and 5745 to 5825 MHz, with NOTHING ON AIR: SDR mode up with SDR_TX=1 (else there is no TX channel), then debugfs tx_dry=Y,
+# checked before every stream.   sudo SOAPY_SDR_PLUGIN_PATH=build-soapy python3 soapych.py new|old      old: an mt-wifi-sdr module without the 2.4 GHz channels (c331acb)
 import os, re, subprocess, sys, time, numpy as np
-D = '/sys/kernel/debug/mt7921_sdr/'; OLD = sys.argv[1] == 'old'; ALL = [5745e6, 5765e6, 5785e6, 5805e6, 5825e6]
+D = '/sys/kernel/debug/mt7921_sdr/'; OLD = sys.argv[1] == 'old'; ALL = [2422e6, 2437e6, 2452e6, 5745e6, 5765e6, 5785e6, 5805e6, 5825e6]
 def dry():
     if open(D + 'tx_dry').read().strip() != 'Y': sys.exit('NOT DRY, stopping')
 open(D + 'tx_dry', 'w').write('Y'); dry()
@@ -13,7 +13,7 @@ def tuned():                                                     # kHz, from the
     return int(open(D + 'rf').read().split()[-1], 16)
 def kern(): l = [l for l in subprocess.run(['dmesg'], capture_output=True, text=True).stdout.splitlines() if 'tx stream stopped' in l][-1]; return list(map(int, re.search(r'end (\d+)\): (\d+) samples, (\d+) gaps', l).groups()))
 dev = SoapySDR.Device('driver=wsdr,pid=0x0616'); x = np.zeros(2 * 131072, np.float32) + .1
-check('default 5805 MHz, five offered', dev.getFrequency(SOAPY_SDR_TX, 0) == 5805e6 and [(r.minimum(), r.maximum()) for r in dev.getFrequencyRange(SOAPY_SDR_TX, 0)] == [(f, f) for f in ALL])
+check('default 5805 MHz, eight offered', dev.getFrequency(SOAPY_SDR_TX, 0) == 5805e6 and [(r.minimum(), r.maximum()) for r in dev.getFrequencyRange(SOAPY_SDR_TX, 0)] == [(f, f) for f in ALL])
 def stream(n=20):
     """samples taken, or the error of the first writeStream"""
     dry(); st = dev.setupStream(SOAPY_SDR_TX, SOAPY_SDR_CF32, [0], {}); dev.activateStream(st); tot = 0
@@ -25,10 +25,10 @@ def stream(n=20):
 n, r, d = stream(); check('default: stream', kern() == [1, n, 0] and d == 0 and tuned() == 5805000, n, 'samples,', tuned(), 'kHz')
 for f in ALL + ALL[::-1]:
     dev.setFrequency(SOAPY_SDR_TX, 0, f); n, r, d = stream()
-    if OLD and f != 5805e6: check(f'{f / 1e6:.0f} MHz refused by the old module', n == 0 and r == SOAPY_SDR_STREAM_ERROR, 'errno', r); continue
+    if OLD and f < 3e9: check(f'{f / 1e6:.0f} MHz refused by the old module', n == 0 and r == SOAPY_SDR_STREAM_ERROR, 'errno', r); continue
     check(f'{f / 1e6:.0f} MHz: stream', kern() == [1, n, 0] and n == 20 * 131072 and d == 0 and tuned() == f / 1e3 and dev.getFrequency(SOAPY_SDR_TX, 0) == f, n, 'samples,', tuned(), 'kHz')
 dev.setFrequency(SOAPY_SDR_TX, 0, 5765e6)
-for f in (5180e6, 5744e6, 5765.1e6, 5800e6, 5845e6, 2437e6, 0, float('nan')):
+for f in (5180e6, 5744e6, 5765.1e6, 5800e6, 5845e6, 2412e6, 0, float('nan')):
     try: dev.setFrequency(SOAPY_SDR_TX, 0, f); check(f'{f / 1e6:g} MHz refused', False)
     except Exception as e: check(f'{f / 1e6:g} MHz refused, still 5765', dev.getFrequency(SOAPY_SDR_TX, 0) == 5765e6, e)
 dev.setFrequency(SOAPY_SDR_RX, 0, 5500e6); st = dev.setupStream(SOAPY_SDR_RX, SOAPY_SDR_CF32, [0], {}); dev.activateStream(st); y = np.zeros(2 * 65536, np.float32); n = 0; t = time.time()
