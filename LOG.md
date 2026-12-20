@@ -559,4 +559,6 @@ loss is reported and the stream restarts once.
   module can't keep up there with DC removal on; the same with a simulated card, while the desk PC does every rate with a third of a core.
 - Soapy on the card, 40 MS/s on both channels, gain 25 and 40: a Wi-Fi channel 11 network is at 2462 MHz from centres 2447, 2457 and 2467, its carrier 22-24 kHz off each time, and its
   beacons say channel 11. Gain: the driver got the right LNA and LPF step at 8 settings, and the noise rises at the top. With DC removal off, 80 MS/s gave 78 on that Celeron. A client that can't keep up gets samples from before a change for up to about 0.7 s.
-- Strong signals outside the 40 MHz fold in: "2452 MHz" at centres 2437 and 2447 was a network whose beacons say channel 1 (2412 MHz). Don't take one centre as proof of a channel.
+- Strong signals outside the 40 MHz fold in: "2452 MHz" at centres 2437 and 2447 was a network whose beacons say channel 1 (2412 MHz). The MT7922 does the same. Don't take one centre as proof of a channel.
+- MT7922 with this code, receive only: `wsdr_rxtest` at 40, 80 and 160 MS/s (gapped) on 2.4, 5 and 6 GHz, retune, band change, sweep, gain steps, AGC, and Soapy's tuning on both
+  channels: no loss, the gain steps as before.
