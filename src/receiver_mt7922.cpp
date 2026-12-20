@@ -8,8 +8,8 @@
 // (path A I/Q [11:0]/[23:12], path B [35:24]/[47:36]), chain 0 as path A and chain 1 as path B. The card's
 // words are 14-bit with bits 1:0 always zero, so the 12-bit fields lose nothing; full scale is the same.
 //   rate_sel 1: 40 MS/s, both chains (CHAIN 2: the dual tap, before the digital gain).
-//   rate_sel 0: 80 MS/s, chain 0 only (paths 1; tap 4 at digital gain 0, the dual tap's level).
-//   rate_sel -1: 160 MS/s, chain 0 only, gapped: PCIe 2.0 x1 carries a little over half of it, in contiguous pieces
+//   rate_sel 0: 80 MS/s, one chain (RxSettings::chain) as path A (paths 1; tap 4 or 5 at digital gain 0, the dual tap's level).
+//   rate_sel -1: 160 MS/s, one chain as at 80, gapped: PCIe 2.0 x1 carries a little over half of it, in contiguous pieces
 //   of about 0.5 ms. A bank is made from one piece only (MT7921_SDR_BREAKS; a module without it: no 160 MS/s).
 //   MT7922 only.
 // No slower rates (max_rate_sel 1): the card has none, and nothing decimates here yet.
@@ -241,6 +241,7 @@ void Receiver::mt_worker() {
   bool running = false;
   mt7921_sdr_gain run_gain{};
   int run_band = -1;
+  uint32_t run_chain = 0;
   double run_centre = 0;
   uint64_t seq = 0;
   const auto next_step = [&](uint32_t id) { // of a dwell sweep; id: the sweep the finished step belongs to
@@ -328,10 +329,11 @@ void Receiver::mt_worker() {
     }
     const MtGain g = mt_gain(chip, cur.gain_db);
     const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
+    const uint32_t chain = both ? 2 : cur.chain == 1 ? 1 : 0;
     const bool same_gain = gs.manual == run_gain.manual && (!gs.manual || (gs.lna == run_gain.lna && gs.lpf == run_gain.lpf));
     bool ok = true, retuned = false;
-    if (running && run_rate == cur.rate_sel && run_band == band && same_gain) {
-      // the same rate, band and gain: retune the running stream (if the centre moved at all)
+    if (running && run_rate == cur.rate_sel && run_band == band && run_chain == chain && same_gain) {
+      // the same rate, band, chain and gain: retune the running stream (if the centre moved at all)
       if (centre != run_centre) {
         const uint64_t hz = static_cast<uint64_t>(std::llround(centre));
         ok = retuned = ::ioctl(_mt_fd, MT7921_SDR_TUNE, &hz) == 0;
@@ -340,7 +342,6 @@ void Receiver::mt_worker() {
       if (running)
         stop_drain();
       running = false;
-      const uint32_t chain = both ? 2 : 0;
       const mt7921_sdr_start st{static_cast<uint32_t>(std::lround(fs / 1e6)), static_cast<uint32_t>(std::lround(centre / 1e6))};
       ok = ::ioctl(_mt_fd, MT7921_SDR_CHAIN, &chain) == 0 && ::ioctl(_mt_fd, MT7921_SDR_GAIN, &gs) == 0 &&
            ::ioctl(_mt_fd, MT7921_SDR_START, &st) == 0;
@@ -360,6 +361,7 @@ void Receiver::mt_worker() {
     running = true;
     run_rate = cur.rate_sel;
     run_band = band;
+    run_chain = chain;
     run_gain = gs;
     run_centre = centre;
     if (retuned || grid)
@@ -373,6 +375,7 @@ void Receiver::mt_worker() {
     meta.centre_hz = centre;
     meta.shift_hz = cur.freq - centre;
     meta.paths = both ? 2 : 1;
+    meta.chain = chain == 1;
     meta.gapped = gapped;
     meta.step = step;
     meta.pass = pass;

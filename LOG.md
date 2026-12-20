@@ -562,3 +562,9 @@ loss is reported and the stream restarts once.
 - Strong signals outside the 40 MHz fold in: "2452 MHz" at centres 2437 and 2447 was a network whose beacons say channel 1 (2412 MHz). The MT7922 does the same. Don't take one centre as proof of a channel.
 - MT7922 with this code, receive only: `wsdr_rxtest` at 40, 80 and 160 MS/s (gapped) on 2.4, 5 and 6 GHz, retune, band change, sweep, gain steps, AGC, and Soapy's tuning on both
   channels: no loss, the gain steps as before.
+
+## 2026-12-20 — MediaTek: choice of chain at 80 and 160 MS/s; SoapySDR reports a fault
+- `RxSettings::chain` (0, 1) picks the chain where only one streams; it comes as path A, and `BankMeta::chain` says which. In the Soapy module a stream of channel 1 alone gets chain 1
+  (before: zeros at 80 MS/s); of both channels, chain 0 as before. `wsdr_rxtest --chain 1`. Which chain hears better varies by several dB (mt-wifi-sdr ROADMAP D).
+- All adapters: when the Receiver restarts a stream after a fault (samples lost on the card, for one), `readStream` now returns `SOAPY_SDR_OVERFLOW` before the first samples after it. A restart
+  after a setting the client changed is not reported, as before.

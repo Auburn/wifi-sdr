@@ -61,6 +61,7 @@ struct RxSettings {
                         // once no change has come for kRecentreMs. For a client that drags the frequency
                         // (SoapySDR): each step across the 5 MHz raster otherwise ends the run. 0: always the
                         // nearest centre (shift at most 2.5 MHz). The band edge on the shifted side is aliased.
+  int chain = 0;        // MT7922, MT7921 at 80 and 160 MS/s, where one chain streams: 0 or 1, delivered as path A (BankMeta::chain)
   int depth = 0;        // bulk-IN transfers kept queued (~16 kB each); 0: 256 at >= 20 MS/s and on the 8812CU,
                         // else 64; at most 1024. More rides out longer stalls of the stream thread on a busy
                         // host (a Quest 3S with every core loaded: 768, 31 ms at 40 MS/s, 12 MB). All adapters
@@ -117,6 +118,7 @@ struct BankMeta {
   double shift_hz = 0;   // requested freq - hardware centre; Nco::set(shift_hz, fs) brings the requested
                          // frequency to 0 Hz (as the Soapy module does)
   int paths = 1;
+  int chain = 0;         // the chain path A holds: 1 only with RxSettings::chain 1 and paths 1
   bool cu = false;
   bool gapped = false;   // each bank is a complete capture, but there may be a gap before the next (Realtek: always,
                          // ~1.5 ms over USB 2): FFT within a bank only, no continuous recording
