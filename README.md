@@ -22,6 +22,7 @@ The evidence is under [`evidence/`](evidence/), and the details are in [FINDINGS
 | RTL8812CU `0bda:c812` | RTL8822C (Jaguar3) | USB 2 only¹ | 2.5, 5 MS/s | up to 40 MS/s | A + B, coherent |
 | RTL8812EU `0bda:a81a` | RTL8822E (Jaguar3) | USB 2 | 2.5, 5 MS/s | up to 40 MS/s | A + B |
 | MT7922 `14c3:0616`⁴ | MT7922 | PCIe | 40 MS/s (A + B), 80 MS/s (A) | 160 MS/s (A) | A + B |
+| MT7921 `14c3:7961`⁵ | MT7921 | PCIe | 40 MS/s (A + B), 80 MS/s (A) | – | A + B |
 
 ¹ The efuse on this 8812CU board disables USB 3.
 The 8812EU runs the 8822C code unchanged (same firmware entry stub, LA ring, C2H map and streamer; 20 s
@@ -39,6 +40,10 @@ under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and B
 Use mt-wifi-sdr 9084a3b or later: with older ones a busy host makes the card lose samples, and the Receiver restarts the stream.
 The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
 directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
+⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only; needs mt-wifi-sdr 0e40f0a or later; not in a PC that also has an MT7922. Through the Receiver 40 MS/s on both chains and
+80 MS/s on one run without a loss, on a Celeron J4125 too. The Soapy module needs more CPU: there its DC removal (on by default) left 37 of 40 MS/s on two
+channels and 43 of 80 on one; switched off (`setDCOffsetMode`), 80 MS/s still gave 78. At 40 MS/s strong signals from outside the 40 MHz fold in
+(LOG 2026-12-20).
 
 Below 20 MS/s the 8812BU tunes a 10 MHz channel (10 MS/s) or a 5 MHz one (5 and 2.5 MS/s): the channel
 width is the anti-alias filter, 4.8 dB lower floor than the 20 MHz channel folded down (FINDINGS
@@ -175,7 +180,7 @@ Without it, 40 MS/s on a host with every CPU busy drops some banks (FINDINGS "Th
 **3. Pick a front end.**
 
 ```sh
-# gqrx via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU, pid=0x0616 the MT7922; the 8812BU is the default)
+# gqrx via SoapySDR (pid=0xc812 selects the 8812CU, pid=0xa81a the 8812EU, pid=0x0616 the MT7922, pid=0x7961 the MT7921; the 8812BU is the default)
 SOAPY_SDR_PLUGIN_PATH=$PWD/build-soapy gqrx          # device string: soapy=0,driver=wsdr
 # MT7922 in gqrx: soapy=0,driver=wsdr,pid=0x0616 at 40 or 80 MS/s
 

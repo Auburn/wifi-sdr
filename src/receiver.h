@@ -78,7 +78,7 @@ struct RxCaps {
   double ship_us = 0;       // USB 2: the latest a bank of open()'s short gapped run finished shipping, from
                             // its due time (BankInfo::end_us; 0: not measured)
   int gapped_min_rate_sel = 6; // fastest rate in gapped mode (8812BU: 0; 8812CU: 1; MT7922: -1); 6 = none
-  int max_rate_sel = 5;     // slowest rate (MT7922: 1)
+  int max_rate_sel = 5;     // slowest rate (MT7922, MT7921: 1)
   int paths = 1;            // 2: path A and path B (both chips; the 8812BU via kDmaBothPaths8822b)
   double gain_max = 0, gain_step = 1;
   bool tx = false;          // Receiver::tx_start works (MT7922 whose module was loaded with transmit allowed)
@@ -323,7 +323,8 @@ public:
   }
   // The hardware centre (Hz) for these settings; freq - centre_for is BankMeta::shift_hz (except while
   // RxSettings::max_shift_hz keeps another centre: BankMeta::centre_hz is the run's own).
-  // mt: the MT7922 (RxCaps::pid kPidMt7922), which tunes to 6440 MHz; the Realtek chips stop at 6165.
+  // mt: a MediaTek card (mt_pid(RxCaps::pid)), up to 6440 MHz (the MT7921 gives an Error above 5850); the Realtek
+  // chips stop at 6165.
   static double centre_for(const RxSettings &s, bool cu, bool mt = false) {
     return centre_of(channel_for(s.freq, width_of(s, cu), mt));
   }
@@ -369,8 +370,8 @@ private:
   bool live_gain(const RxSettings &x, bool sweeping) const {
     return !_caps.cu && _mt_fd < 0 && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
   }
-  // MT7922 (receiver_mt7922.cpp): open() and the worker for /dev/mt7921_sdr
-  void mt_open();
+  // MT7922, MT7921 (receiver_mt7922.cpp): open() and the worker for /dev/mt7921_sdr
+  void mt_open(uint16_t pid);
   void mt_worker();
   int _mt_fd = -1;
 

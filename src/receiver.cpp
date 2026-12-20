@@ -214,8 +214,8 @@ void Receiver::set_state(RxState s, const std::string &err, RxGaveUp g) {
 
 void Receiver::open(uint16_t pid, const RxSettings &initial, int bus, const std::string &port, int sys_fd) {
   close();
-  if (initial.rate_sel < (pid == kPidMt7922 ? -1 : 0) || initial.rate_sel > 5)
-    throw std::invalid_argument("rate_sel must be 0..5 (MT7922: -1 too)");
+  if (initial.rate_sel < (mt_pid(pid) ? -1 : 0) || initial.rate_sel > 5)
+    throw std::invalid_argument("rate_sel must be 0..5 (MediaTek: -1 too)");
   {
     std::lock_guard<std::mutex> l(_m);
     _set = initial;
@@ -223,8 +223,8 @@ void Receiver::open(uint16_t pid, const RxSettings &initial, int bus, const std:
     _st.state = RxState::Opening;
     _gain_retries = 0;
   }
-  if (pid == kPidMt7922) { // (bus, port, sys_fd: not USB)
-    mt_open();
+  if (mt_pid(pid)) { // (bus, port, sys_fd: not USB)
+    mt_open(pid);
     return;
   }
   const bool cu = jaguar3_pid(pid); // 8812CU and 8812EU: the 8822C path throughout

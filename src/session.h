@@ -25,6 +25,8 @@ inline bool jaguar3_pid(uint16_t pid) { return pid == kPid8812cu || pid == kPid8
 // MediaTek MT7922 (PCI 14c3:0616) in SDR mode under the mt-wifi-sdr kernel module: not USB. Receiver::open opens
 // its /dev/mt7921_sdr instead (receiver_mt7922.cpp); this id stands for it where the API takes a pid.
 constexpr uint16_t kPidMt7922 = 0x0616;
+constexpr uint16_t kPidMt7921 = 0x7961; // MT7921 (PCI 14c3:7961): the same module and device node (mt_chip.h)
+inline bool mt_pid(uint16_t pid) { return pid == kPidMt7922 || pid == kPidMt7921; }
 constexpr const char *kMt7922Dev = "/dev/mt7921_sdr";
 
 // OEM-branded dongles: a supported Realtek chip under the brand's own USB id. Everything past the USB

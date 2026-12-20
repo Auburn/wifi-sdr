@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include "mt_chip.h"
 #include "pk48.h"
 #include "receiver.h"
 #include "recording.h"
@@ -263,6 +264,42 @@ void test_centre() {
             Receiver::centre_of(Receiver::channel_for(6435e6, 40)) == 6155e6 && Receiver::channel_for(5180e6, 40, true) == Receiver::channel_for(5180e6, 40));
 }
 
+void test_mt() {
+  const MtChip &a = mt_chip(kPidMt7922), &b = mt_chip(kPidMt7921);
+  check("mt_band: 6 GHz on the MT7922 only", mt_band(a, 6000e6) == 2 && mt_band(b, 6000e6) == -1 && mt_band(b, 2390e6) == 0 &&
+                                                 mt_band(b, 5850e6) == 1 && mt_band(b, 5900e6) == -1 && mt_band(a, 5900e6) == -1);
+  for (const MtChip *c : {&a, &b}) {
+    const int top = static_cast<int>(c->lna_db.size()) - 1;
+    bool ok = mt_gain(*c, -5).db == 0 && mt_gain(*c, 99).lna == top && mt_gain(*c, 99).lpf == 8 && mt_gain(*c, 99).db == c->gain_max();
+    MtGain last{0, 0, 0};
+    for (double db = 0; db <= c->gain_max(); db += 0.01) {
+      const MtGain g = mt_gain(*c, db);
+      const bool same = g.lna == last.lna && g.lpf == last.lpf;
+      ok = ok && (same ? g.db == last.db : g.db > last.db) && std::abs(g.db - db) <= c->lpf_step / 2 + 1e-9 && g.lna <= top && g.lpf <= 8;
+      last = g;
+    }
+    check("mt_gain: rises, within half a step, every setting its own dB", ok, c->name);
+  }
+  check("mt_chip: highest gain", std::abs(a.gain_max() - 41.3) < 1e-9 && std::abs(b.gain_max() - 47.8) < 1e-9);
+  const fs::path d = fs::temp_directory_path() / ("wsdr_mt_" + std::to_string(std::rand()));
+  const auto card = [&](std::vector<const char *> ids) {
+    fs::remove_all(d);
+    fs::create_directories(d / "drv");
+    std::ofstream(d / "node") << "";
+    for (size_t i = 0; i < ids.size(); i++) {
+      fs::create_directory(d / "drv" / std::to_string(i));
+      std::ofstream(d / "drv" / std::to_string(i) / "device") << ids[i] << "\n";
+    }
+    return mt_card_pid((d / "node").string(), (d / "drv").string());
+  };
+  check("mt_card_pid: by the PCI id", card({"0x7961"}) == kPidMt7921 && card({"0x0608"}) == kPidMt7921 && card({"0x0616"}) == kPidMt7922 &&
+                                          card({"0x7922"}) == kPidMt7922 && card({"0x7920", "0x7961"}) == kPidMt7921);
+  check("mt_card_pid: with both in one PC, the MT7922", card({"0x7961", "0x0616"}) == kPidMt7922 && card({"0x0616", "0x7961"}) == kPidMt7922);
+  check("mt_card_pid: no node, no card; no driver folder, the MT7922", mt_card_pid((d / "none").string(), (d / "drv").string()) == 0 &&
+                                                                           mt_card_pid((d / "node").string(), (d / "none").string()) == kPidMt7922);
+  fs::remove_all(d);
+}
+
 void test_grid() {
   const SweepGrid g{1000.0, 0.3};
   double s = 0;
@@ -350,6 +387,7 @@ int main() {
   test_files(dir, true);
   test_recorder(dir);
   test_centre();
+  test_mt();
   test_grid();
   test_capture_clock();
   std::error_code ec;

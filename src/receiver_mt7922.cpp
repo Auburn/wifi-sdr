@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Receiver on a MediaTek MT7922 (PCIe) in SDR mode: the mt-wifi-sdr kernel module's /dev/mt7921_sdr
+// Receiver on a MediaTek MT7922 or MT7921 (PCIe) in SDR mode: the mt-wifi-sdr kernel module's /dev/mt7921_sdr
 // (github.com/snokvist/mt-wifi-sdr; the ioctls in mt7921_sdr_ioctl.h). The module is loaded by
 // that repo's tools/sdr-up.sh, which takes the host's Wi-Fi and Bluetooth off the card until sdr-down.sh:
 // nothing here loads or unloads it.
@@ -11,11 +11,12 @@
 //   rate_sel 0: 80 MS/s, chain 0 only (paths 1; tap 4 at digital gain 0, the dual tap's level).
 //   rate_sel -1: 160 MS/s, chain 0 only, gapped: PCIe 2.0 x1 carries a little over half of it, in contiguous pieces
 //   of about 0.5 ms. A bank is made from one piece only (MT7921_SDR_BREAKS; a module without it: no 160 MS/s).
+//   MT7922 only.
 // No slower rates (max_rate_sel 1): the card has none, and nothing decimates here yet.
 // The hardware centre is the 8812BU's for the same settings (channel_for / centre_of, the 5 MHz raster), so
 // shift_hz, reach and offset tuning mean what they mean on an 8812BU; it must also lie in one of the card's
-// bands (2390-2500, 5150-5850, 5925-6440 MHz), else the run is an Error until the settings change.
-// Gain: fixed (manual) LNA 0..4 + LPF 0..8 from gain_db, the table below; agc hands gain to the card's AGC.
+// bands (mt_chip.h), else the run is an Error until the settings change.
+// Gain: fixed (manual) LNA + LPF 0..8 from gain_db (mt_gain, mt_chip.h); agc hands gain to the card's AGC.
 // A new centre within one band goes to the running stream (TUNE, ~12 ms, no stop) and what the card sent until
 // the reader has caught up, at least 2 ms, is thrown away; any other change (gain, rate, band) stops and starts
 // it (~40 ms of samples; GAIN on a running stream would restart the capture inside the module anyway, chain
@@ -41,6 +42,7 @@
 #include "mt7921_sdr_ioctl.h"
 #endif
 
+#include "mt_chip.h"
 #include "stream88xx.h"
 
 namespace wsdr {
@@ -52,32 +54,10 @@ void raise_worker_priority();
 namespace {
 using clk = std::chrono::steady_clock;
 
-// Gain (dB) over LNA 0 / LPF 0, measured with a radiated CW at 5805 and 6145 MHz on both chains (mt-wifi-sdr
-// evidence/2026-12-18-gaincal): LNA steps within 1-3 dB between chains and bands, LPF 1.9 dB a step within
-// 0.2 dB. LPF 9 is 2.5 dB *below* LPF 0, so it is not used.
-constexpr double kLnaDb[5] = {0, 7.6, 13.4, 20.2, 26.1};
-constexpr double kLpfStepDb = 1.9;
-constexpr int kLpfMax = 8;
-constexpr double kMtGainMax = 26.1 + kLpfMax * kLpfStepDb;
 constexpr double kMtGappedBps = 371e6; // what arrives at 160 MS/s, bytes/s (a piece of 335872 every 0.905 ms, measured)
 // Transmit gain over the lowest power: 80 even steps, measured (mt-wifi-sdr evidence/2026-12-18-tx/results.txt 116, 117)
 constexpr double kTxGainMax = 9.5;
 constexpr int kTxGainSteps = 80;
-
-struct MtGain {
-  int lna, lpf;
-  double db;
-};
-// The most LNA that fits (it gives the best C/N0 per dB, measured), then LPF to the nearest step. From half an LPF step
-// below it, so that no two settings give the same dB (LNA 1 is 4 LPF steps): Receiver::set() compares that.
-MtGain mt_gain(double db) {
-  db = std::clamp(db, 0.0, kMtGainMax);
-  int lna = 0;
-  while (lna < 4 && kLnaDb[lna + 1] <= db + kLpfStepDb / 2)
-    lna++;
-  const int lpf = std::clamp(static_cast<int>(std::lround((db - kLnaDb[lna]) / kLpfStepDb)), 0, kLpfMax);
-  return {lna, lpf, kLnaDb[lna] + lpf * kLpfStepDb};
-}
 
 // The card's permanent MAC, as mt-wifi-sdr's sdr-up.sh gave it to the module (no Wi-Fi interface exists in SDR mode); or "".
 std::string mt_mac() {
@@ -86,20 +66,20 @@ std::string mt_mac() {
   return m.size() == 17 && m.find_first_not_of("0123456789abcdef:") == std::string::npos ? m : std::string();
 }
 
-// The card's band (0: 2.4, 1: 5, 2: 6 GHz) for a centre, or -1. TUNE stays within one; across them the
-// module stops and restarts the stream (a PHY write), so the worker does that itself.
-int mt_band(double centre_hz) {
-  const double m = centre_hz / 1e6;
-  return m >= 2390 && m <= 2500 ? 0 : m >= 5150 && m <= 5850 ? 1 : m >= 5925 && m <= 6440 ? 2 : -1;
-}
-
 // One card word: I [29:16], Q [13:0], 14-bit two's complement, bits 1:0 zero -> the 12-bit fields.
 inline uint64_t mt_iq12(uint32_t w) { return ((w >> 18) & 0xfffu) | (static_cast<uint64_t>((w >> 2) & 0xfffu) << 12); }
 } // namespace
 
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
 
-void Receiver::mt_open() {
+void Receiver::mt_open(uint16_t pid) {
+  const MtChip &chip = mt_chip(pid);
+  const uint16_t card = mt_card_pid();
+  if (card && card != pid) {
+    set_state(RxState::Closed);
+    throw OpenError(OpenError::NotFound, std::string("no ") + chip.name + ": the card in SDR mode is an " + mt_chip(card).name + " (pid " +
+                                             mt_chip(card).pid + ")");
+  }
   const int fd = ::open(kMt7922Dev, O_RDWR | O_CLOEXEC);
   if (fd < 0) {
     const int e = errno;
@@ -119,19 +99,19 @@ void Receiver::mt_open() {
   }
   _mt_fd = fd;
   _caps = {};
-  _caps.pid = kPidMt7922;
+  _caps.pid = pid;
   _caps.superspeed = true; // (PCIe: as fast as a USB 3 link for every rate it has)
-  _caps.chip = "MT7922";
+  _caps.chip = chip.name;
   _caps.min_rate_sel = 0;
   _caps.max_rate_sel = 1;
   uint32_t piece;
-  _caps.gapped_min_rate_sel = ::ioctl(fd, MT7921_SDR_BREAKS, &piece) == 0 ? -1 : 6;
+  _caps.gapped_min_rate_sel = pid == kPidMt7922 && ::ioctl(fd, MT7921_SDR_BREAKS, &piece) == 0 ? -1 : 6;
   _caps.paths = 2;
   _caps.mac = mt_mac();
-  _caps.gain_step = kLpfStepDb;
-  _caps.gain_max = kMtGainMax;
+  _caps.gain_step = chip.lpf_step;
+  _caps.gain_max = chip.gain_max();
   std::ifstream tx("/sys/module/mt7921e/parameters/sdr_tx");
-  _caps.tx = tx.get() == 'Y';
+  _caps.tx = pid == kPidMt7922 && tx.get() == 'Y'; // (the MT7921's module refuses it whatever the parameter says)
   const uint32_t lowest = 0;
   _caps.tx_gain_max = _caps.tx && ::ioctl(fd, MT7921_SDR_TX_GAIN, &lowest) == 0 ? kTxGainMax : 0; // (an older module: no gain)
   _hw_channel = 0;
@@ -196,6 +176,7 @@ void Receiver::mt_worker() {
     }
   } done{this};
   raise_worker_priority();
+  const MtChip &chip = mt_chip(_caps.pid);
   constexpr size_t kBank = Stream8822b::kBankSamples;
   std::vector<uint64_t> bank(kBank);
   std::vector<uint32_t> buf(1 << 18); // 1 MiB a read
@@ -321,7 +302,7 @@ void Receiver::mt_worker() {
     const double centre = centre_of(ch);
     const bool both = cur.rate_sel >= 1, gapped = cur.rate_sel < _caps.min_rate_sel;
     const double fs = rate_of(cur.rate_sel);
-    const int band = mt_band(centre);
+    const int band = mt_band(chip, centre);
     if (band < 0) {
       if (running)
         stop_drain();
@@ -329,8 +310,9 @@ void Receiver::mt_worker() {
       {
         std::lock_guard<std::mutex> l(_m);
         _st.state = RxState::Error;
-        _st.error = "MT7922: centre " + std::to_string(static_cast<int>(centre / 1e6)) +
-                    " MHz is outside its bands (2390-2500, 5150-5850, 5925-6440 MHz)";
+        _st.error = std::string(chip.name) + ": centre " + std::to_string(static_cast<int>(centre / 1e6)) + " MHz is outside its bands (";
+        for (const MtChip::Band &b : chip.bands)
+          _st.error += std::to_string(std::lround(b.lo)) + "-" + std::to_string(std::lround(b.hi)) + (&b == &chip.bands.back() ? " MHz)" : ", ");
         _st.cfg = cfg;
       }
       const auto t0 = clk::now();
@@ -344,7 +326,7 @@ void Receiver::mt_worker() {
         next_step(sweep_id);
       continue;
     }
-    const MtGain g = mt_gain(cur.gain_db);
+    const MtGain g = mt_gain(chip, cur.gain_db);
     const mt7921_sdr_gain gs{cur.agc ? 0u : 1u, static_cast<uint32_t>(g.lna), static_cast<uint32_t>(g.lpf), 0};
     const bool same_gain = gs.manual == run_gain.manual && (!gs.manual || (gs.lna == run_gain.lna && gs.lpf == run_gain.lpf));
     bool ok = true, retuned = false;
@@ -370,7 +352,7 @@ void Receiver::mt_worker() {
       if (running)
         stop_drain();
       running = false;
-      if (fault(std::string("MT7922 start / change failed: ") + std::strerror(e), e == ENODEV))
+      if (fault(std::string(chip.name) + " start / change failed: " + std::strerror(e), e == ENODEV))
         break;
       std::this_thread::sleep_for(std::chrono::milliseconds(200));
       continue;
@@ -557,13 +539,13 @@ double Receiver::applied_gain_db(const RxSettings &s) const {
   if (s.agc)
     return -1;
   if (_mt_fd >= 0)
-    return mt_gain(s.gain_db).db;
+    return mt_gain(mt_chip(_caps.pid), s.gain_db).db;
   return gain_of(igi_for(s.gain_db, _caps.cu), _caps.cu);
 }
 
 #else
 
-void Receiver::mt_open() { throw OpenError(OpenError::NotFound, "MT7922: Linux only"); }
+void Receiver::mt_open(uint16_t) { throw OpenError(OpenError::NotFound, "MT7922 / MT7921: Linux only"); }
 void Receiver::mt_worker() {}
 std::vector<double> Receiver::tx_frequencies() const { return {}; }
 void Receiver::tx_start(double, double, uint32_t, double) { throw std::runtime_error("tx: MT7922 on Linux only"); }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // SoapySDR driver "wsdr": the RTL8812BU (RTL8822B), RTL8812CU (RTL8822C) and RTL8812EU (RTL8822E) LA streams, and
-// the MediaTek MT7922 in SDR mode, as SDR receivers; the MT7922 also transmits.
+// the MediaTek MT7922 and MT7921 in SDR mode, as SDR receivers; the MT7922 also transmits.
 //
 // Build and use (no system install needed):
 //   cmake -S . -B build-soapy -DWSDR_SOAPY=ON && cmake --build build-soapy -j --target wsdrSupport
@@ -8,7 +8,8 @@
 //   SoapySDRUtil --find=driver=wsdr
 //   gqrx: device string  soapy=0,driver=wsdr      SDR++: SoapySDR source, device "wsdr"
 //   adapter: pid=0xb812 (8812BU, the default when several are plugged in), pid=0xc812 (8812CU), pid=0xa81a (8812EU)
-//            or pid=0x0616 (MT7922: listed while mt-wifi-sdr's module has it in SDR mode, /dev/mt7921_sdr);
+//            or pid=0x0616 (MT7922), pid=0x7961 (MT7921): listed while mt-wifi-sdr's module has it in SDR mode
+//            (/dev/mt7921_sdr);
 //            bus=N [port=P] picks one of several (as SoapySDRUtil --find lists them)
 // The client opens the adapter itself, so it needs USB access: install tools/70-wsdr.rules (udev) or
 // run the client as root. Keep the rtw88 guard ON so the kernel driver does not claim the adapter.
@@ -28,7 +29,7 @@
 //                min(rate, 8.8 / 4.8 MHz), the flat part of those filters (notes/usb2-bandwidth-ideas.md)
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
-//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
+//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (mt_chip.h)
 //                transmits, if its module allows it (Receiver::tx_start): one TX channel at 2422, 2437, 2452, 5745, 5765, 5785, 5805
 //                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
@@ -41,6 +42,7 @@
 //                Stream argument tx_ahead=N, for a short delay: writeStream takes samples only while no more than N wait
 //                (2048 to 262144; 4096 is a good start). The card's own reserve (4.9 ms at 5 MS/s, 7.4 at 2.5, 16 at 1) comes on top. The client
 //                then has to come back in time, or silence goes out.
+//   MT7921       as the MT7922, without 6 GHz and transmitting; gain 0..47.8 dB
 //   channels     two RX channels on both chips: 0 = path A, 1 = path B, from the same LA word (the
 //                8812BU streams LA dma_type 4 for that). B leads A, not compensated: ~146 ns on the
 //                8812BU, ~370-400 ns on the 8812CU. On the 8812BU coherent at 40 MS/s; its lower rates
@@ -79,6 +81,7 @@
 
 #include "iqdsp.h"
 #include "logger.h"
+#include "mt_chip.h"
 #include "receiver.h"
 #include "session.h"
 #include "stream88xx.h"
@@ -247,7 +250,7 @@ public:
 
   // ---- identification ----
   std::string getDriverKey() const override { return "wsdr"; }
-  std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E / MT7922
+  std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E / MT7922 / MT7921
   SoapySDR::Kwargs getHardwareInfo() const override {
     if (mt())
       return {{"chip", _caps.chip}, {"link", link()}, {"path", "chain 0 (ch 0), chain 1 (ch 1; 40 MS/s only)"}};
@@ -572,8 +575,12 @@ public:
         v.emplace_back(hz, hz);
       return v;
     }
-    if (mt())
-      return {SoapySDR::Range(2.390e9, 2.500e9), SoapySDR::Range(5.150e9, 5.850e9), SoapySDR::Range(5.925e9, 6.440e9)};
+    if (mt()) {
+      SoapySDR::RangeList v;
+      for (const MtChip::Band &b : mt_chip(_caps.pid).bands)
+        v.emplace_back(b.lo * 1e6, b.hi * 1e6);
+      return v;
+    }
     if (_caps.pid == kPid8812eu) // no 2.4 GHz front end on the 8812EU board (it tunes there, but streams the ADC floor)
       return {SoapySDR::Range(5.080e9, 6.165e9)};
     return {SoapySDR::Range(2.400e9, 2.500e9), SoapySDR::Range(5.080e9, 6.165e9)};
@@ -654,7 +661,7 @@ public:
   }
 
 private:
-  bool mt() const { return _caps.pid == kPidMt7922; }
+  bool mt() const { return mt_pid(_caps.pid); }
   bool is_tx(SoapySDR::Stream *s) const { return _tx && s == reinterpret_cast<SoapySDR::Stream *>(_tx.get()); }
   // The transmitter off, after what is left: 0, SOAPY_SDR_UNDERFLOW if samples may be lost, or SOAPY_SDR_STREAM_ERROR.
   // With _txm held.
@@ -691,6 +698,8 @@ private:
       SoapySDR::logf(SOAPY_SDR_WARNING, "wsdr: %.3f MHz is %.0f kHz from the nearest centre; the band edge on that "
                      "side is aliased%s", n.freq / 1e6, shift / 1e3,
                      Receiver::in_reach(n, _caps.cu, mt()) ? "" : " (outside the capture)");
+    if (mt() && n.freq != _warned.freq && mt_band(mt_chip(_caps.pid), n.freq - shift) < 0) // (the Receiver waits: readStream only times out)
+      SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %.3f MHz is outside the %s's bands: no samples until the next frequency", n.freq / 1e6, _caps.chip.c_str());
     _warned = n;
   }
 
@@ -725,7 +734,7 @@ private:
   bool _gap_told = false;        // readStream: the overflow for the bank at the front (BankMeta::gap) was reported
 };
 
-// Enumerate without opening: only USB descriptors, bus and port numbers (and the MT7922's device node).
+// Enumerate without opening: only USB descriptors, bus and port numbers (and the MediaTek card's device node).
 SoapySDR::KwargsList find_usb(const SoapySDR::Kwargs &args) {
   SoapySDR::KwargsList out;
   libusb_context *ctx = nullptr;
@@ -776,10 +785,10 @@ SoapySDR::KwargsList find_usb(const SoapySDR::Kwargs &args) {
 }
 SoapySDR::KwargsList find_wsdr(const SoapySDR::Kwargs &args) {
   SoapySDR::KwargsList out = find_usb(args);
-  // last: with an adapter plugged in, the MT7922 is used only when asked for
-  if (!args.count("bus") && !args.count("port") &&
-      (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == kPidMt7922) && ::access(kMt7922Dev, F_OK) == 0)
-    out.push_back({{"driver", "wsdr"}, {"label", "MT7922 :: PCIe, SDR mode"}, {"pid", "0x0616"}});
+  // last: with an adapter plugged in, the MediaTek card is used only when asked for
+  const uint16_t card = mt_card_pid();
+  if (card && !args.count("bus") && !args.count("port") && (!args.count("pid") || std::stoul(args.at("pid"), nullptr, 0) == card))
+    out.push_back({{"driver", "wsdr"}, {"label", std::string(mt_chip(card).name) + " :: PCIe, SDR mode"}, {"pid", mt_chip(card).pid}});
   return out;
 }
 
