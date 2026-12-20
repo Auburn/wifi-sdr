@@ -29,7 +29,7 @@
 //                min(rate, 8.8 / 4.8 MHz), the flat part of those filters (notes/usb2-bandwidth-ideas.md)
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on one (a stream of both reads zeros on channel 1 there), 2390-2500,
-//                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (mt_chip.h)
+//                5150-6440 MHz (the MT7921 to 5945); gain element "RF", 0..41.3 dB (mt_chip.h)
 //                transmits, if its module allows it (Receiver::tx_start): one TX channel at 2422, 2437, 2452, 5745, 5765, 5785, 5805
 //                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,

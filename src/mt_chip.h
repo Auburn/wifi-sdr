@@ -20,7 +20,7 @@ struct MtChip {
   struct Band {
     double lo, hi; // MHz, of the hardware centre
   };
-  std::vector<Band> bands;
+  std::vector<Band> bands; // as in the module since 2026-12-20; an older one refuses 5850..5925 (MT7922) and above 5850 (MT7921)
   // Gain (dB) over LNA 0 / LPF 0. LPF 9 is below LPF 0 on both, so it is not used.
   std::vector<double> lna_db;
   double lpf_step;
@@ -31,9 +31,9 @@ struct MtChip {
 inline const MtChip &mt_chip(uint16_t pid) {
   // Measured with a radiated CW at 5805 and 6145 MHz on both chains (mt-wifi-sdr evidence/2026-12-18-gaincal): LNA steps
   // within 1-3 dB between chains and bands, LPF 1.9 dB a step within 0.2 dB.
-  static const MtChip mt7922{"0x0616", "MT7922", {{2390, 2500}, {5150, 5850}, {5925, 6440}}, {0, 7.6, 13.4, 20.2, 26.1}, 1.9};
+  static const MtChip mt7922{"0x0616", "MT7922", {{2390, 2500}, {5150, 5924.999}, {5925, 6440}}, {0, 7.6, 13.4, 20.2, 26.1}, 1.9};
   // Measured with access points' beacons at 2412 and 5745 MHz (mt-wifi-sdr evidence/2026-12-20-mt7921), LNA 5 on chain 0 only.
-  static const MtChip mt7921{"0x7961", "MT7921", {{2390, 2500}, {5150, 5850}}, {0, 8.1, 14.1, 19.8, 26.4, 32.2}, 1.95};
+  static const MtChip mt7921{"0x7961", "MT7921", {{2390, 2500}, {5150, 5945}}, {0, 8.1, 14.1, 19.8, 26.4, 32.2}, 1.95};
   return pid == kPidMt7921 ? mt7921 : mt7922;
 }
 

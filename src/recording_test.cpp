@@ -267,7 +267,7 @@ void test_centre() {
 void test_mt() {
   const MtChip &a = mt_chip(kPidMt7922), &b = mt_chip(kPidMt7921);
   check("mt_band: 6 GHz on the MT7922 only", mt_band(a, 6000e6) == 2 && mt_band(b, 6000e6) == -1 && mt_band(b, 2390e6) == 0 &&
-                                                 mt_band(b, 5850e6) == 1 && mt_band(b, 5900e6) == -1 && mt_band(a, 5900e6) == -1);
+                                                 mt_band(b, 5945e6) == 1 && mt_band(b, 5950e6) == -1 && mt_band(a, 5920e6) == 1 && mt_band(a, 5925e6) == 2);
   for (const MtChip *c : {&a, &b}) {
     const int top = static_cast<int>(c->lna_db.size()) - 1;
     bool ok = mt_gain(*c, -5).db == 0 && mt_gain(*c, 99).lna == top && mt_gain(*c, 99).lpf == 8 && mt_gain(*c, 99).db == c->gain_max();
