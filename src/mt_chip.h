@@ -20,7 +20,7 @@ struct MtChip {
   struct Band {
     double lo, hi; // MHz, of the hardware centre
   };
-  std::vector<Band> bands; // as in the module since 2026-12-20; an older one refuses 5850..5925 (MT7922) and above 5850 (MT7921)
+  std::vector<Band> bands; // as in mt-wifi-sdr since 0228e70; older ones refuse 5850..5925 (MT7922) and above 5850 (MT7921)
   // Gain (dB) over LNA 0 / LPF 0. LPF 9 is below LPF 0 on both, so it is not used.
   std::vector<double> lna_db;
   double lpf_step;
