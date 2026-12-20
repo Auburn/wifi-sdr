@@ -856,6 +856,13 @@ One unit, desktop, USB 3 and USB 2 alike (`wsdr_probe shipbench`, 200 reps each)
   clears both on a SuperSpeed 8822B, after the bring-up. With them clear the link stays in U0 whatever the
   port's timers: 40 MS/s ships in 180-181 us with U1 = 11 us and U2 on, U2 alone runs without an error, and the
   Receiver at 40 MS/s is as without link sleep (39.95 MS/s, 0 drops, 0 stale in 30 s, both ways).
+- **Set back when the session ends** (`Session::~Session`, 2026-12-20, fpvDROID's runs). An open by fd does no
+  USB reset (below), so the bits stayed clear after the app had let the adapter go, and an adapter left plugged
+  into a phone held its idle link awake. LG G7+ with the screen off and the adapter idle after a session, the
+  phone's battery current (medians): 285 mA as before; 165 mA with devourer powering the chip down as the
+  device goes (fpvDROID's devourer patch; not upstream when written); 111-113 mA with that and the bits set
+  back. A freshly plugged adapter: 95 mA (it linked at USB 2 that time). Not measured: the bits set back
+  without the power-down, the Pixel 8 Pro, Linux. The next open clears them again after its bring-up.
 - **Not the RX-DMA stall.** With U1 flapping (before the change) there was no stall in 120 s at 20 MS/s or at
   5 MS/s on a port that does not stall. Not run: the 8822C and the 8812EU (the register is not checked there, so
   they are left alone).

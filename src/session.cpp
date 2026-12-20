@@ -55,8 +55,25 @@ static void check_width(bool j3, int bw) {
 Session::Session(Logger_t logger) : _log(std::move(logger)), _s(_log) {}
 
 Session::~Session() {
+  // The link may sleep again once the session is over. open() has the 8822B refuse U1 and U2 (below), and
+  // nothing sets the bits back until the port is reset, which an open by fd never does: an adapter left plugged
+  // into a host that asks for link sleep (a phone) kept its idle link in U0 and drew from the host's battery.
+  // Best effort: the adapter may be gone.
+  if (_reg) {
+    try {
+      allow_link_sleep(true);
+    } catch (...) {
+    }
+  }
   _reg.reset();
   _s.close();
+}
+
+// 0xFF08 bit 3 lets the host's U1 requests in, bit 4 U2; both set after a USB reset. SuperSpeed 8822B only:
+// the register is not checked on the other chips.
+void Session::allow_link_sleep(bool allow) {
+  if (_ss && _chip == "RTL8822B")
+    _reg->m8(0xFF08, 0x18, allow ? 0x18 : 0);
 }
 
 void Session::open(const OpenOpts &o) {
@@ -160,9 +177,8 @@ void Session::open(const OpenOpts &o) {
   // Recovery every ~25 us, 10 us of it in Recovery, and a bank's first packet waits for the link: MEASURED at
   // 40 MS/s, a bank ships in up to 194 us in place of 181. One U2 exit in ~2400 fails and the port is reset.
   // With the bits clear the chip refuses and the link stays in U0. (A USB reset sets them again, so this goes
-  // after the bring-up at every open. FINDINGS "USB 3 link sleep".)
-  if (_ss && _chip == "RTL8822B")
-    _reg->m8(0xFF08, 0x18, 0);
+  // after the bring-up at every open; the destructor sets them back. FINDINGS "USB 3 link sleep".)
+  allow_link_sleep(false);
 }
 
 void Session::tune(int channel, int bw, int offset) {

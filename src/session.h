@@ -117,6 +117,9 @@ private:
   int _bw = -1, _offset = -1; // as last tuned (-1: unknown, after a tune that failed part-way)
   bool _j3 = false; // 8822C / 8822E: no narrowband widths (Stream8822c keeps the full LA clock)
   bool _thermal = true;
+  // USB 3 link sleep (U1 / U2) on a SuperSpeed 8822B: refused by open(), allowed again by the destructor.
+  // Nothing on other chips or at USB 2.
+  void allow_link_sleep(bool allow);
 };
 
 } // namespace wsdr
