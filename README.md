@@ -21,8 +21,8 @@ The evidence is under [`evidence/`](evidence/), and the details are in [FINDINGS
 | RTL8812BU `0bda:b812` | RTL8822B (Jaguar2) | USB 3 | 2.5 – 40 MS/s | 80 MS/s | A + B |
 | RTL8812CU `0bda:c812` | RTL8822C (Jaguar3) | USB 2 only¹ | 2.5, 5 MS/s | up to 40 MS/s | A + B, coherent |
 | RTL8812EU `0bda:a81a` | RTL8822E (Jaguar3) | USB 2 | 2.5, 5 MS/s | up to 40 MS/s | A + B |
-| MT7922 `14c3:0616`⁴ | MT7922 | PCIe | 40 MS/s (A + B), 80 MS/s (A) | 160 MS/s (A) | A + B |
-| MT7921 `14c3:7961`⁵ | MT7921 | PCIe | 40 MS/s (A + B), 80 MS/s (A) | – | A + B |
+| MT7922 `14c3:0616`⁴ | MT7922 | PCIe | 40 MS/s (A + B), 80 MS/s (A or B) | 160 MS/s (A or B) | A + B |
+| MT7921 `14c3:7961`⁵ | MT7921 | PCIe | 40 MS/s (A + B), 80 MS/s (A or B) | – | A + B |
 
 ¹ The efuse on this 8812CU board disables USB 3.
 The 8812EU runs the 8822C code unchanged (same firmware entry stub, LA ring, C2H map and streamer; 20 s
@@ -38,7 +38,8 @@ the chip cannot close that gap: the chip's CPU and its USB DMA cannot use the sa
 ⁴ Through `wsdr::Receiver` (`--pid 0x0616`; `src/receiver_mt7922.cpp`) and the Soapy module (`pid=0x0616`): an internal M.2 card in SDR mode
 under the separate mt-wifi-sdr kernel module, which takes the host's Wi-Fi and Bluetooth until switched back.
 Use mt-wifi-sdr 9084a3b or later: with older ones a busy host makes the card lose samples, and the Receiver restarts the stream.
-The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B); the tools that open adapters
+The banks have the 8812BU's layout (chain 0 as path A, chain 1 as path B; where only one chain streams, at 80 and 160 MS/s, `RxSettings::chain`
+picks it and it comes as path A; a SoapySDR stream of channel 1 alone does that by itself); the tools that open adapters
 directly over USB (`wsdr_probe`, `wsdr_tcp`) do not take it.
 ⁵ As the MT7922 (`--pid 0x7961`), on 2.4 and 5 GHz, receive only; needs mt-wifi-sdr 0e40f0a or later; not in a PC that also has an MT7922. Through the Receiver 40 MS/s on both chains and
 80 MS/s on one run without a loss, on a Celeron J4125 too. The Soapy module needs more CPU: there its DC removal (on by default) left 37 of 40 MS/s on two

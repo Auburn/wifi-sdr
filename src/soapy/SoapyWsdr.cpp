@@ -28,7 +28,7 @@
 //                8812BU below 20 MS/s tunes a 10 / 5 MHz channel (RxSettings::narrow): bandwidth
 //                min(rate, 8.8 / 4.8 MHz), the flat part of those filters (notes/usb2-bandwidth-ideas.md)
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
-//   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
+//   MT7922       40 MS/s on both channels or 80 MS/s on one (a stream of both reads zeros on channel 1 there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (mt_chip.h)
 //                transmits, if its module allows it (Receiver::tx_start): one TX channel at 2422, 2437, 2452, 5745, 5765, 5785, 5805
 //                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
@@ -96,7 +96,7 @@ constexpr double kAnalogBw = 18.4e6; // measured -3 dB width of the LA tap (+-9.
 // The Receiver's banks, raw, from its stream thread to readStream: the sink only copies (receiver.h).
 // Single producer / single consumer over fixed 64 KiB slots; a slot is filled or read outside the lock.
 // A full ring drops the incoming bank and reports an overflow once to the reader. (A bank after banks the
-// stream dropped, BankMeta::gap, is reported by readStream when the reader reaches it.)
+// stream dropped, BankMeta::gap, or after a fault is reported by readStream when the reader reaches it.)
 class BankRing {
 public:
   static constexpr size_t kBytes = Stream8822b::kBankBytes;
@@ -184,6 +184,7 @@ public:
       for (auto &o : _nco)
         o.set(m.shift_hz, m.fs);
       _gen = m.gen;
+      _cfg = m.cfg;
       _shift = m.shift_hz;
       _fs = m.fs;
     }
@@ -191,8 +192,9 @@ public:
       uint64_t v;
       std::memcpy(&v, bank + 8 * i, 8);
       for (size_t k = 0; k < _chans.size(); k++)
-        _x[k][i] = _chans[k] == 0 ? cf(static_cast<float>(la_i(v)), static_cast<float>(la_q(v)))
-                                  : cf(static_cast<float>(path_b_i(v, m.cu)), static_cast<float>(path_b_q(v, m.cu)));
+        _x[k][i] = _chans[k] == static_cast<size_t>(m.chain)
+                       ? cf(static_cast<float>(la_i(v)), static_cast<float>(la_q(v)))
+                       : cf(static_cast<float>(path_b_i(v, m.cu)), static_cast<float>(path_b_q(v, m.cu)));
     }
     for (size_t k = 0; k < _chans.size(); k++) {
       if (dc)
@@ -202,6 +204,8 @@ public:
     pos = 0;
   }
   static constexpr size_t kN = Stream8822b::kBankSamples;
+  // m follows a restart the client didn't cause (a fault: samples are missing before it)
+  bool after_fault(const BankMeta &m) const { return _gen && m.gen != _gen && m.cfg == _cfg; }
   size_t left() const { return kN - pos; }
   const cf *at(size_t k) const { return _x[k].data() + pos; }
   size_t pos = kN; // samples of the current bank already handed out
@@ -211,7 +215,7 @@ private:
   std::vector<std::vector<cf>> _x;
   std::vector<DcBlock> _dc;
   std::vector<Nco> _nco;
-  uint32_t _gen = 0;
+  uint32_t _gen = 0, _cfg = 0;
   double _shift = 0, _fs = 0;
 };
 
@@ -253,7 +257,7 @@ public:
   std::string getHardwareKey() const override { return _caps.chip; } // RTL8822B / RTL8822C / RTL8822E / MT7922 / MT7921
   SoapySDR::Kwargs getHardwareInfo() const override {
     if (mt())
-      return {{"chip", _caps.chip}, {"link", link()}, {"path", "chain 0 (ch 0), chain 1 (ch 1; 40 MS/s only)"}};
+      return {{"chip", _caps.chip}, {"link", link()}, {"path", "chain 0 (ch 0), chain 1 (ch 1); both at once at 40 MS/s only"}};
     return {{"chip", _caps.chip}, {"link", link()},
             {"path", std::string("A (ch 0), B (ch 1); B leads A by ") + (_caps.cu ? "~370-400 ns" : "~146 ns")},
             {"source", "LA ring, C2H bank streamer"}};
@@ -359,6 +363,8 @@ public:
         return SOAPY_SDR_STREAM_ERROR;
       chans = _stream->channels;
     }
+    if (mt()) // (at 80 MS/s the card streams one chain: the one asked for, chain 0 for both)
+      update([&](RxSettings &s) { s.chain = chans.size() == 1 && chans[0] == 1; });
     // 0.25 s at the fastest rate (USB 3: 1221 banks, 80 MB; USB 2: 153 banks)
     _ring.reset(static_cast<size_t>(std::ceil(Receiver::rate_of(_caps.min_rate_sel) / 4 / BankDsp::kN)));
     _dsp = std::make_unique<BankDsp>(chans);
@@ -456,7 +462,7 @@ public:
           return out ? static_cast<int>(out) : SOAPY_SDR_STREAM_ERROR;
         if (r == 0)
           break;
-        if (m->gap && !_gap_told) { // the stream dropped banks just before this one: an overflow, here
+        if ((m->gap || d.after_fault(*m)) && !_gap_told) { // samples are missing just before this bank: an overflow, here
           _gap_told = true;
           _ovf_next = true; // (the bank stays at the front: read after the overflow is reported)
           break;
@@ -731,7 +737,7 @@ private:
   BankRing _ring;
   std::unique_ptr<BankDsp> _dsp; // readStream's (made by activateStream)
   bool _ovf_next = false;        // readStream: an overflow to report on the next call
-  bool _gap_told = false;        // readStream: the overflow for the bank at the front (BankMeta::gap) was reported
+  bool _gap_told = false;        // readStream: the overflow for the bank at the front (BankMeta::gap, or a fault) was reported
 };
 
 // Enumerate without opening: only USB descriptors, bus and port numbers (and the MediaTek card's device node).

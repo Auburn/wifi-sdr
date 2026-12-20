@@ -353,7 +353,7 @@ void Receiver::set(const RxSettings &s) {
       // (a gain the running stream follows by itself is no hardware change)
       return std::make_tuple(channel_for(x.freq, w, _mt_fd >= 0), w, x.rate_sel, x.agc,
                              live_gain(x, !_sweep.empty()) ? 0. : applied_gain_db(x), // (-1: AGC)
-                             x.depth);
+                             x.depth, _mt_fd >= 0 && x.rate_sel < 1 && x.chain == 1);
     };
     bool same_hw = hw(n) == hw(_set);
     RxSettings k = n;

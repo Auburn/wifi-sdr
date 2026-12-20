@@ -17,6 +17,7 @@
 //   --rec PREFIX [--rec-format pk48|u64|cs16]: record every bank through wsdr::Recorder with its bank index
 //   (PREFIX.banks: seq, gen, t_utc per bank; README "Recording format"), holes and restarts included. Two
 //   adapters at once: one process each (--bus/--port), then tools/pair_check.py on the two prefixes.
+//   --chain 0|1: the MT7922's or MT7921's chain at 80 and 160 MS/s (RxSettings::chain), as path A.
 //   --gapped allows rates the link cannot stream (RxSettings::allow_gapped), e.g. --rate 0 (80 MS/s).
 //   --sink-stall MS:EVERY_MS: the sink sleeps MS every EVERY_MS (it runs on the libusb event thread, so the
 //   host stops collecting: banks go out late, as on a host that pauses now and then). The summary counts the
@@ -97,6 +98,7 @@ int main(int argc, char **argv) {
     else if (k == "--t0") grid_t0 = std::strtod(v, nullptr), i++;
     else if (k == "--gap-ms") gap_ms = std::strtod(v, nullptr), i++;
     else if (k == "--agc") set.agc = true;
+    else if (k == "--chain") set.chain = std::atoi(v), i++;
     else if (k == "--gapped") set.allow_gapped = true;
     else if (k == "--wide20") set.narrow = false;
     else if (k == "--dump") dump = v, i++;
@@ -368,8 +370,8 @@ int main(int argc, char **argv) {
   rx.stop();
   if (!rec_prefix.empty()) {
     char x[160];
-    std::snprintf(x, sizeof x, "\"hw_centre_hz\":%.0f,\"shift_hz\":%.0f,\"restarts\":%llu", rec_meta.centre_hz, rec_meta.shift_hz,
-                  static_cast<unsigned long long>(rx.status().restarts));
+    std::snprintf(x, sizeof x, "\"hw_centre_hz\":%.0f,\"shift_hz\":%.0f,\"restarts\":%llu,\"chain\":%d", rec_meta.centre_hz, rec_meta.shift_hz,
+                  static_cast<unsigned long long>(rx.status().restarts), rec_meta.chain); // (chain: what path A holds)
     const bool ok = rec.stop(x);
     const RecInfo ri = rec.info();
     std::printf("{\"ev\":\"rec\",\"ok\":%d,\"file\":\"%s\",\"samples\":%llu,\"dropped\":%llu,\"error\":\"%s\"}\n", ok, ri.path.c_str(),
