@@ -29,15 +29,15 @@
 //   8812CU       USB 2 only here: 2.5 / 5 MS/s, 20 MHz path.
 //   MT7922       40 MS/s on both channels or 80 MS/s on channel 0 (channel 1 reads zeros there), 2390-2500,
 //                5150-5850 and 5925-6440 MHz; gain element "RF", 0..41.3 dB (receiver_mt7922.cpp)
-//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5805 MHz, 50 kS/s
-//                to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
+//                transmits, if its module allows it (Receiver::tx_start): one TX channel at 5745, 5765, 5785, 5805
+//                (the default) or 5825 MHz, 50 kS/s to 5.85 MS/s; gain element "TX", 0 (the default, the lowest power) to 9.5 dB, measured with samples up to 1/4
 //                of full scale. The transmitter goes on with the first writeStream after activateStream, and stays on,
 //                with silence whenever nothing is written, until deactivateStream, which sends what is left first
 //                (SOAPY_SDR_END_BURST changes nothing), or until nothing was written for 10 s. SOAPY_SDR_UNDERFLOW from
 //                writeStream: samples written before may be lost, this call's weren't taken, the next one starts again;
 //                after SOAPY_SDR_STREAM_ERROR activate it again. A packet of up to 131072 samples written in one call (in
 //                GNU Radio: from an output buffer that holds it) has no silence inside.
-//                Rate and gain count from the next start. Not while the RX stream is active.
+//                Frequency, rate and gain count from the next start. Not while the RX stream is active.
 //                Stream argument tx_ahead=N, for a short delay: writeStream takes samples only while no more than N wait
 //                (2048 to 262144; 4096 is a good start). The card's own reserve (4.9 ms at 5 MS/s, 7.4 at 2.5, 16 at 1) comes on top. The client
 //                then has to come back in time, or silence goes out.
@@ -406,7 +406,7 @@ public:
     for (int tries = 0; tries < 2; tries++) {
       if (!_tx_on) {
         try {
-          _rx.tx_start(_tx_rate, _tx_gain, _tx_ahead);
+          _rx.tx_start(_tx_rate, _tx_gain, _tx_ahead, _tx_hz);
         } catch (const std::exception &e) {
           SoapySDR::logf(SOAPY_SDR_ERROR, "wsdr: %s", e.what());
           break;
@@ -548,9 +548,12 @@ public:
   }
   void setFrequency(const int dir, const size_t, const double frequency, const SoapySDR::Kwargs &) override {
     if (dir != SOAPY_SDR_RX) {
-      if (std::abs(frequency - Receiver::kTxHz) > 1)
-        throw std::runtime_error("wsdr: transmits at 5805 MHz only");
-      return;
+      for (const double hz : _rx.tx_frequencies())
+        if (std::abs(frequency - hz) <= 1) {
+          _tx_hz = hz;
+          return;
+        }
+      throw std::runtime_error("wsdr: transmits at 5745, 5765, 5785, 5805 or 5825 MHz only");
     }
     update([&](RxSettings &s) { s.freq = frequency; });
   }
@@ -558,13 +561,17 @@ public:
                     const SoapySDR::Kwargs &args) override {
     setFrequency(dir, ch, frequency, args);
   }
-  double getFrequency(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX ? _rx.settings().freq : Receiver::kTxHz; }
+  double getFrequency(const int dir, const size_t) const override { return dir == SOAPY_SDR_RX ? _rx.settings().freq : _tx_hz; }
   double getFrequency(const int dir, const size_t ch, const std::string &) const override {
     return getFrequency(dir, ch);
   }
   SoapySDR::RangeList getFrequencyRange(const int dir, const size_t) const override {
-    if (dir != SOAPY_SDR_RX)
-      return _caps.tx ? SoapySDR::RangeList{SoapySDR::Range(Receiver::kTxHz, Receiver::kTxHz)} : SoapySDR::RangeList{};
+    if (dir != SOAPY_SDR_RX) {
+      SoapySDR::RangeList v;
+      for (const double hz : _rx.tx_frequencies())
+        v.emplace_back(hz, hz);
+      return v;
+    }
     if (mt())
       return {SoapySDR::Range(2.390e9, 2.500e9), SoapySDR::Range(5.150e9, 5.850e9), SoapySDR::Range(5.925e9, 6.440e9)};
     if (_caps.pid == kPid8812eu) // no 2.4 GHz front end on the 8812EU board (it tunes there, but streams the ADC floor)
@@ -700,6 +707,7 @@ private:
   std::mutex _streamm;
   std::unique_ptr<WsdrStream> _stream;
   std::unique_ptr<WsdrStream> _tx; // the TX stream
+  double _tx_hz = Receiver::kTxHz;
   double _tx_rate = 5e6;
   double _tx_gain = 0;
   uint32_t _tx_ahead = 262144; // stream argument tx_ahead
