@@ -205,15 +205,15 @@ void Receiver::mt_worker() {
   // After a retune on the running stream: throw away what the card sent before it and while the synthesizer
   // settled, until a read comes back short (the reader has caught up; gapped, where every read ends at a break:
   // until nothing more waits) and at least 2 ms have passed. Counts
-  // the words, so the chains stay in step. A grid step: also until its slot starts (until, UTC; 0: none).
+  // the words, so the chains stay in step. A grid step: also until its slot starts (until, steady_now(); 0: none).
   // info0: the card's loss counters when nothing that is still to be delivered was lost yet (a START zeroes them).
   // Read before a read, not after: a loss in between would be taken for one among the samples thrown away.
   mt7921_sdr_info info0{};
-  const auto discard = [&](double until) {
+  const auto discard = [&](double until, double ahead) {
     const auto end = clk::now() + std::chrono::milliseconds(2);
     // (a host that can't catch up goes on after a second: its loss then shows)
     for (bool caught_up = false; clk::now() < end + std::chrono::seconds(caught_up ? 0 : 1) ||
-                                 (until > 0 && utc_now() < until && _active && !_restart);) {
+                                 (until > 0 && steady_now() < until && _active && !_restart && !clock_stepped(ahead));) {
       pollfd p{_mt_fd, POLLIN, 0};
       if (::poll(&p, 1, 5) <= 0 || !(p.revents & POLLIN)) {
         caught_up = true;
@@ -270,7 +270,7 @@ void Receiver::mt_worker() {
     int step = -1;
     double dwell_s = 0, gap_s = 0;
     bool grid = false;
-    double slot_start = 0, slot_end = 0; // grid: when this step listens (UTC), as in Receiver::worker
+    double slot_start = 0, slot_end = 0, ahead = 0; // grid: when this step listens (steady_now()), as in Receiver::worker
     {
       std::lock_guard<std::mutex> l(_m);
       cur = _set;
@@ -281,7 +281,9 @@ void Receiver::mt_worker() {
           const auto len = static_cast<int64_t>(_sweep.size());
           _sweep_step = static_cast<size_t>(n % len);
           _sweep_pass = static_cast<uint32_t>(n / len);
-          slot_end = _grid.t0_utc + static_cast<double>(n + 1) * _grid.period_s - _gap_s;
+          ahead = utc_ahead(); // (a step of the system clock does not stretch or cut a slot that has begun)
+          slot_start -= ahead;
+          slot_end = _grid.t0_utc + static_cast<double>(n + 1) * _grid.period_s - _gap_s - ahead;
         }
         step = static_cast<int>(_sweep_step % _sweep.size());
         cur.freq = _sweep[step];
@@ -318,7 +320,7 @@ void Receiver::mt_worker() {
       }
       const auto t0 = clk::now();
       const auto over = [&] {
-        return step >= 0 && (grid ? utc_now() >= slot_end : clk::now() - t0 >= std::chrono::duration<double>(dwell_s + gap_s));
+        return step >= 0 && (grid ? steady_now() >= slot_end || clock_stepped(ahead) : clk::now() - t0 >= std::chrono::duration<double>(dwell_s + gap_s));
       };
       do {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -365,8 +367,8 @@ void Receiver::mt_worker() {
     run_gain = gs;
     run_centre = centre;
     if (retuned || grid)
-      discard(slot_start);
-    if (grid && (!_active || _restart))
+      discard(slot_start, ahead);
+    if (grid && (!_active || _restart || clock_stepped(ahead)))
       continue; // stopped or changed while waiting: take the slot again from the top
     BankMeta meta;
     meta.gen = gen;
@@ -382,6 +384,7 @@ void Receiver::mt_worker() {
     meta.gain_db = cur.agc ? -1 : g.db;
     const double bank_s = static_cast<double>(kBank) / fs;
     CaptureClock cc(bank_s, gapped);
+    double at = 0; // the last bank's stamp
     {
       std::lock_guard<std::mutex> l(_m);
       _st.state = RxState::Streaming;
@@ -439,7 +442,7 @@ void Receiver::mt_worker() {
         break;
       }
       t_data = clk::now();
-      const double arrival = utc_now(); // (before INFO: a pause between the two then makes no stamp late)
+      const double arrival = steady_now(); // (before INFO: a pause between the two then makes no stamp late)
       got += static_cast<uint64_t>(n);
       if (gapped) {
         uint32_t now = 0;
@@ -479,14 +482,15 @@ void Receiver::mt_worker() {
         if (fill == kBank) {
           fill = 0;
           if (!gapped) {
-            meta.t_utc = cc.stamp(utc_now(), 0, 0);
+            at = cc.stamp(steady_now(), 0, 0);
           } else { // a bank follows the one before; a piece's first by its arrival (what came after it took its time too)
-            meta.t_utc += bank_s;
+            at += bank_s;
             if (fresh)
-              meta.t_utc = std::max(meta.t_utc, cc.stamp(arrival, (waiting + 4. * static_cast<double>(words - 1 - i)) / kMtGappedBps * 1e6, 0));
+              at = std::max(at, cc.stamp(arrival, (waiting + 4. * static_cast<double>(words - 1 - i)) / kMtGappedBps * 1e6, 0));
             fresh = false;
           }
-          if (grid && meta.t_utc >= slot_end && !step_done) { // captured after the step's slot: not this step's
+          meta.t_utc = at + utc_ahead();
+          if (grid && at >= slot_end && !step_done) { // captured after the step's slot: not this step's
             step_done = true;
             if (run_banks == 0) {
               std::lock_guard<std::mutex> l(_m);
@@ -511,7 +515,7 @@ void Receiver::mt_worker() {
             }
           }
           _sink(reinterpret_cast<const uint8_t *>(bank.data()), kBank * 8, meta);
-          step_done = grid && meta.t_utc + bank_s >= slot_end;
+          step_done = grid && at + bank_s >= slot_end;
         }
       }
     }

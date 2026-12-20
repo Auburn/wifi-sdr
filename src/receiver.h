@@ -134,16 +134,23 @@ struct BankMeta {
                          // chip AGC, or a gain change was under way (the 8812BU applies a gain change while
                          // it streams: see Receiver::set)
   // When the bank's first sample was captured (system clock, s since the Unix epoch: comparable between
-  // hosts as far as their clocks are synchronised, e.g. chrony). See CaptureClock.
+  // hosts as far as their clocks are synchronised, e.g. chrony): CaptureClock's stamp plus utc_ahead(), so it
+  // follows a step of the system clock at the next bank, also backwards.
   double t_utc = 0;
 };
 
 // The system clock (s since the Unix epoch): what BankMeta::t_utc and SweepGrid are on.
 double utc_now();
+// The steady clock (s, from an arbitrary start): CaptureClock's, as no step of the system clock moves it.
+double steady_now();
+// What to add to a time on it for UTC, now.
+double utc_ahead();
+// The system clock was stepped since utc_ahead() was ahead (more than a slew does in a slot).
+inline bool clock_stepped(double ahead) { return std::abs(utc_ahead() - ahead) > 0.01; }
 
-// BankMeta::t_utc of a run's banks. A bank's raw stamp is its host arrival time minus the chip's own
-// measure of how long after the bank was complete it finished shipping (BankInfo::end_us, from the
-// streamer's due time, which includes StreamCfg::guard_us), minus the bank's length. What is left in it is
+// The capture times of a run's banks, on steady_now()'s clock. A bank's raw stamp is its host arrival time
+// minus the chip's own measure of how long after the bank was complete it finished shipping (BankInfo::end_us,
+// from the streamer's due time, which includes StreamCfg::guard_us), minus the bank's length. What is left in it is
 // the host's delay: USB completion, and any backlog of banks the host has not read yet (up to the posted
 // transfers, ~13 ms at 40 MS/s), which only ever makes a stamp late. In a continuous run the banks are
 // back to back, so bank k is stamped anchor + k * bank_s, the anchor being the least delayed bank's raw
@@ -154,7 +161,7 @@ double utc_now();
 class CaptureClock {
 public:
   CaptureClock(double bank_s, bool gapped) : _bank_s(bank_s), _gapped(gapped) {}
-  // The next bank's capture time; arrival: utc_now() when it was read. end_us outside [0, 1 s]: untrusted, 0.
+  // The next bank's capture time; arrival: steady_now() when it was read. end_us outside [0, 1 s]: untrusted, 0.
   // skipped: banks of the run dropped just before this one (BankMeta::gap), not delivered.
   double stamp(double arrival, double end_us, double guard_us, uint64_t skipped = 0) {
     const double raw = arrival - ((end_us >= 0 && end_us <= 1e6 ? end_us : 0) + std::max(guard_us, 0.0)) * 1e-6 - _bank_s;
@@ -162,23 +169,20 @@ public:
       return raw;
     if (_k > 0)
       _k += skipped;
-    if (_k == 0)
-      _base = raw; // (the anchor is kept relative to it: a 100 ppm rise of a bank is ~20 ns, below what a
-                   // double holds at 1.7e9 s)
-    const double off = raw - _base - static_cast<double>(_k) * _bank_s;
-    _anchor = _k == 0 ? 0 : std::min(_anchor + _bank_s * 1e-4, off);
+    const double off = raw - static_cast<double>(_k) * _bank_s;
+    _anchor = _k == 0 ? off : std::min(_anchor + _bank_s * 1e-4, off);
     double t = _anchor + static_cast<double>(_k) * _bank_s;
     if (_k++ > 0)
       t = std::max(t, _prev + _bank_s / 2);
     _prev = t;
-    return _base + t;
+    return t;
   }
 
 private:
   double _bank_s;
   bool _gapped;
   uint64_t _k = 0;
-  double _base = 0, _anchor = 0, _prev = 0; // (_prev: the last stamp, relative to _base)
+  double _anchor = 0, _prev = 0; // (_prev: the last stamp)
 };
 
 // A sweep on a shared clock (Receiver::sweep): slot n of the grid is [t0_utc + n*period_s, + period_s)

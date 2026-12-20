@@ -371,6 +371,7 @@ void test_capture_clock() {
   check("CaptureClock: gapped banks keep their own stamp",
         std::abs(gapped.stamp(arrival(t0, 3e-3), end_us, guard) - (t0 + 3e-3)) < 1e-6 &&
             std::abs(gapped.stamp(arrival(t0 + 1, lat), end_us, guard) - (t0 + 1 + lat)) < 1e-6);
+  check("utc_ahead: from the steady clock to UTC", std::abs(steady_now() + utc_ahead() - utc_now()) < 5e-3);
 }
 
 } // namespace
