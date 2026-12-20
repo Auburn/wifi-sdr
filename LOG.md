@@ -554,4 +554,6 @@ loss is reported and the stream restarts once.
 
 ## 2026-12-20 — MT7921
 - The Receiver and the Soapy module take the MT7921 (`pid=0x7961`) under the same mt-wifi-sdr module: 40 and 80 MS/s, 2.4 and 5 GHz, a sixth LNA step, no 160 MS/s, no
-  transmitting. What differs from the MT7922 is in `src/mt_chip.h`; the card is told apart by its PCI id, and asking for the other one's pid is refused. Offline tests only, not yet run on the card.
+  transmitting. What differs from the MT7922 is in `src/mt_chip.h`; the card is told apart by its PCI id, and asking for the other one's pid is refused.
+- On the card (a Celeron J4125), `wsdr_rxtest`: 40 MS/s on both chains and 80 MS/s on one, retune, band change, sweep, gain steps, AGC, 6 GHz refused: no loss, no restart. The Soapy
+  module can't keep up there with DC removal on; the same with a simulated card, while the desk PC does every rate with a third of a core. Its tuning and gain are still to check on the card.
