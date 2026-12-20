@@ -35,6 +35,19 @@ constexpr unsigned kRxdmaPulseUs = 100;
 double utc_now() {
   return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
+double steady_now() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+// (the system clock is read between two looks at the steady one, again if the thread was held up there)
+double utc_ahead() {
+  double ahead = 0, best = 1e9;
+  for (int k = 0; k < 4 && best > 5e-6; k++) {
+    const double a = steady_now(), u = utc_now(), took = steady_now() - a;
+    if (took < best)
+      best = took, ahead = u - a - took / 2;
+  }
+  return ahead;
+}
 
 const char *rx_state_name(RxState s) {
   switch (s) {
@@ -521,7 +534,7 @@ void Receiver::worker() {
     uint32_t pass = 0, sweep_id = 0;
     double dwell_s = 0, gap_s = 0;
     bool grid = false;
-    double slot_start = 0, slot_end = 0; // grid: when this step starts streaming, and stops listening (UTC)
+    double slot_start = 0, slot_end = 0, ahead = 0; // grid: when this step starts streaming, and stops listening (steady_now())
     {
       std::lock_guard<std::mutex> l(_m);
       cur = _set;
@@ -532,7 +545,9 @@ void Receiver::worker() {
           const auto len = static_cast<int64_t>(_sweep.size());
           _sweep_step = static_cast<size_t>(n % len);
           _sweep_pass = static_cast<uint32_t>(n / len);
-          slot_end = _grid.t0_utc + static_cast<double>(n + 1) * _grid.period_s - _gap_s;
+          ahead = utc_ahead(); // (a step of the system clock does not stretch or cut a slot that has begun)
+          slot_start -= ahead;
+          slot_end = _grid.t0_utc + static_cast<double>(n + 1) * _grid.period_s - _gap_s - ahead;
         }
         step = static_cast<int>(_sweep_step % _sweep.size());
         cur.freq = _sweep[step];
@@ -581,8 +596,8 @@ void Receiver::worker() {
     }
     if (grid) { // grid: tuned in the idle time before the slot; stream from its start
       bool waited = true;
-      for (double left; (left = slot_start - utc_now()) > 0;) {
-        if (!_active || _restart) {
+      for (double left; (left = slot_start - steady_now()) > 0;) {
+        if (!_active || _restart || clock_stepped(ahead)) {
           waited = false;
           break;
         }
@@ -660,8 +675,9 @@ void Receiver::worker() {
       // banks dropped just before this one (none counted before the run's first: a new gen anyway)
       const uint32_t gap = last_seq < 0 ? 0 : static_cast<uint32_t>(bi.seq - last_seq - 1);
       last_seq = bi.seq;
-      meta.t_utc = cclock.stamp(utc_now(), bi.end_us, c.guard_us, gap);
-      if (grid && meta.t_utc >= slot_end) { // captured after the step's slot: not this step's
+      const double at = cclock.stamp(steady_now(), bi.end_us, c.guard_us, gap);
+      meta.t_utc = at + utc_ahead();
+      if (grid && at >= slot_end) { // captured after the step's slot: not this step's
         step_done = true;
         if (run_banks == 0) { // a late start (not banks dropped across the slot's end)
           std::lock_guard<std::mutex> l(_m);
@@ -693,7 +709,7 @@ void Receiver::worker() {
         if (run_banks++ == 0)
           run_t0 = clk::now();
         if (grid) // until the slot's listening time is over (the bank's last sample)
-          step_done = meta.t_utc + bank_s >= slot_end;
+          step_done = at + bank_s >= slot_end;
         else
           step_done = c.gapped ? clk::now() - run_t0 >= std::chrono::duration<double>(dwell_s)
                                : static_cast<double>(run_banks) >= dwell_banks;
